@@ -1,14 +1,20 @@
 # Copy Note Link
 
-An Obsidian plugin that adds a link action to the header of every Markdown note. The action copies the note's link or path in the format selected in the plugin settings.
+An Obsidian plugin that adds link, duplicate, and copy-text actions to the header of every Markdown note. Each button can be shown or hidden independently in the plugin settings.
 
 ## Features
 
 - Copy an Obsidian URL (`obsidian://open?...`).
 - Copy the note's path relative to the vault folder.
 - Copy the absolute system path when the current device exposes it. This format may not be available on mobile.
+- Copy the entire current note text, including unsaved edits.
+- Duplicate the note in the same folder, copy unsaved edits, and open the new note. The name is made unique automatically, for example `Note (copie).md`, then `Note (copie 2).md` if needed.
+- Enable or disable the **Bouton « Copier le lien »**, **Bouton « Dupliquer la note »**, and **Bouton « Copier le texte »** settings independently. All three buttons are enabled by default.
 - Use the **Copier le lien du document actif** command from the command palette and assign it a keyboard shortcut in **Settings → Hotkeys**.
+- Use **Dupliquer la note active** from the command palette and assign it a keyboard shortcut if desired.
 - Works on desktop and mobile. The plugin does not send note names or contents to an external service.
+
+The duplicate contains the note's Markdown text. Links and embedded attachments are kept as written and continue to reference their existing targets.
 
 ## Install manually
 

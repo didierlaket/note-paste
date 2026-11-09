@@ -1,9 +1,9 @@
 {
 	"id": "copy-note-link",
 	"name": "Copier le lien du document",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"minAppVersion": "1.5.12",
-	"description": "Copie le lien du document actif depuis la barre d’en-tête, sur ordinateur et mobile.",
+	"description": "Copie le lien ou le texte, et duplique la note active depuis la barre d’en-tête, sur ordinateur et mobile.",
 	"author": "Didier",
 	"isDesktopOnly": false
 }

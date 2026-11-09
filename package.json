@@ -1,7 +1,7 @@
 {
 	"name": "copy-note-link",
-	"version": "0.1.0",
-	"description": "Plugin Obsidian pour copier rapidement le lien du document actif.",
+	"version": "0.2.0",
+	"description": "Plugin Obsidian pour copier le lien ou le texte et dupliquer la note active.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
