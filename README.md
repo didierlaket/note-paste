@@ -9,7 +9,7 @@ An Obsidian plugin that adds link, duplicate, and copy-text actions to the heade
 - Copy the absolute system path when the current device exposes it. This format may not be available on mobile.
 - Copy the entire current note text, including unsaved edits.
 - Duplicate the note in the same folder, copy unsaved edits, and open the new note. The name is made unique automatically, for example `Note (copie).md`, then `Note (copie 2).md` if needed.
-- Enable or disable the **Bouton « Copier le lien »**, **Bouton « Dupliquer la note »**, and **Bouton « Copier le texte »** settings independently. All three buttons are enabled by default.
+- Enable or disable **Copier le lien**, **Dupliquer la note**, and **Copier le texte** independently in the plugin settings. All three actions are enabled by default.
 - Use the **Copier le lien du document actif** command from the command palette and assign it a keyboard shortcut in **Settings → Hotkeys**.
 - Use **Dupliquer la note active** from the command palette and assign it a keyboard shortcut if desired.
 - Works on desktop and mobile. The plugin does not send note names or contents to an external service.

@@ -273,12 +273,11 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
-		containerEl.createEl('h2', { text: 'Copier le lien du document' });
-		containerEl.createEl('h3', { text: 'Boutons de l’en-tête' });
+		containerEl.createEl('h2', { text: 'Actions dans l’en-tête' });
 
 		new Setting(containerEl)
-			.setName('Bouton « Copier le lien »')
-			.setDesc('Afficher ou masquer le bouton de copie du lien dans l’en-tête des notes.')
+			.setName('Copier le lien')
+			.setDesc('Utilise le format défini ci-dessous.')
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.showLinkButton).onChange(async (value) => {
 					this.plugin.settings.showLinkButton = value;
@@ -288,8 +287,8 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName('Bouton « Dupliquer la note »')
-			.setDesc('Créer une copie dans le même dossier, puis ouvrir cette copie.')
+			.setName('Dupliquer la note')
+			.setDesc('Crée une copie dans le même dossier et l’ouvre. Un numéro est ajouté si le nom existe déjà.')
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.showDuplicateButton).onChange(async (value) => {
 					this.plugin.settings.showDuplicateButton = value;
@@ -299,8 +298,8 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName('Bouton « Copier le texte »')
-			.setDesc('Afficher ou masquer le bouton qui copie tout le texte de la note active.')
+			.setName('Copier le texte')
+			.setDesc('Copie toute la note, y compris les modifications non enregistrées.')
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.showTextButton).onChange(async (value) => {
 					this.plugin.settings.showTextButton = value;
@@ -312,7 +311,7 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName('Format du lien')
 			.setDesc(
-				'Ce format est utilisé par le bouton dans l’en-tête et par la commande « Copier le lien du document actif ». Le chemin absolu dépend du système et peut ne pas être disponible sur mobile.',
+				'Utilisé par l’action de lien et la commande de la palette. Le chemin système peut être indisponible sur mobile.',
 			)
 			.addDropdown((dropdown) =>
 				dropdown

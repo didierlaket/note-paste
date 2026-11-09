@@ -242,23 +242,22 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "Copier le lien du document" });
-    containerEl.createEl("h3", { text: "Boutons de l\u2019en-t\xEAte" });
-    new import_obsidian.Setting(containerEl).setName("Bouton \xAB Copier le lien \xBB").setDesc("Afficher ou masquer le bouton de copie du lien dans l\u2019en-t\xEAte des notes.").addToggle(
+    containerEl.createEl("h2", { text: "Actions dans l\u2019en-t\xEAte" });
+    new import_obsidian.Setting(containerEl).setName("Copier le lien").setDesc("Utilise le format d\xE9fini ci-dessous.").addToggle(
       (toggle) => toggle.setValue(this.plugin.settings.showLinkButton).onChange(async (value) => {
         this.plugin.settings.showLinkButton = value;
         this.plugin.refreshHeaderActions();
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian.Setting(containerEl).setName("Bouton \xAB Dupliquer la note \xBB").setDesc("Cr\xE9er une copie dans le m\xEAme dossier, puis ouvrir cette copie.").addToggle(
+    new import_obsidian.Setting(containerEl).setName("Dupliquer la note").setDesc("Cr\xE9e une copie dans le m\xEAme dossier et l\u2019ouvre. Un num\xE9ro est ajout\xE9 si le nom existe d\xE9j\xE0.").addToggle(
       (toggle) => toggle.setValue(this.plugin.settings.showDuplicateButton).onChange(async (value) => {
         this.plugin.settings.showDuplicateButton = value;
         this.plugin.refreshHeaderActions();
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian.Setting(containerEl).setName("Bouton \xAB Copier le texte \xBB").setDesc("Afficher ou masquer le bouton qui copie tout le texte de la note active.").addToggle(
+    new import_obsidian.Setting(containerEl).setName("Copier le texte").setDesc("Copie toute la note, y compris les modifications non enregistr\xE9es.").addToggle(
       (toggle) => toggle.setValue(this.plugin.settings.showTextButton).onChange(async (value) => {
         this.plugin.settings.showTextButton = value;
         this.plugin.refreshHeaderActions();
@@ -266,7 +265,7 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
       })
     );
     new import_obsidian.Setting(containerEl).setName("Format du lien").setDesc(
-      "Ce format est utilis\xE9 par le bouton dans l\u2019en-t\xEAte et par la commande \xAB Copier le lien du document actif \xBB. Le chemin absolu d\xE9pend du syst\xE8me et peut ne pas \xEAtre disponible sur mobile."
+      "Utilis\xE9 par l\u2019action de lien et la commande de la palette. Le chemin syst\xE8me peut \xEAtre indisponible sur mobile."
     ).addDropdown(
       (dropdown) => dropdown.addOption("obsidian-url", "URL Obsidian").addOption("vault-path", "Chemin depuis le dossier du coffre").addOption("absolute-path", "Chemin depuis la racine du syst\xE8me").setValue(this.plugin.settings.linkType).onChange(async (value) => {
         if (!isLinkType(value)) return;
