@@ -460,7 +460,7 @@ var NotePasteSettingTab = class extends import_obsidian.PluginSettingTab {
     this.savedEl = hero.createDiv({ cls: "np-saved" });
     (0, import_obsidian.setIcon)(this.savedEl.createSpan(), "check");
     this.savedEl.createSpan({ text: "Enregistr\xE9" });
-    const buttons = this.section(containerEl, "mouse-pointer-click", "Boutons de la note", "Choisis ceux qui s\u2019affichent en haut de chaque note.");
+    const buttons = this.section(containerEl, "mouse-pointer-click", "Boutons de la note", "Choisis ceux qui s\u2019affichent en haut de chaque note (menu \xAB \u22EF \xBB sur mobile).");
     this.toggleRow(buttons, "link", "Copier le lien", this.plugin.settings.showLinkButton, (v) => {
       this.plugin.settings.showLinkButton = v;
     });
@@ -473,7 +473,7 @@ var NotePasteSettingTab = class extends import_obsidian.PluginSettingTab {
     this.toggleRow(buttons, "layout-dashboard", "Ouvrir la base", this.plugin.settings.showBaseButton, (v) => {
       this.plugin.settings.showBaseButton = v;
     });
-    const linkGroup = this.section(containerEl, "link-2", "Lien copi\xE9", "Ce que contient le presse-papiers quand tu copies le lien.");
+    const linkGroup = this.section(containerEl, "link-2", "Lien copi\xE9", "La r\xE9f\xE9rence copi\xE9e, \xE0 coller par exemple dans ton assistant IA.");
     const linkRow = this.row(linkGroup, "link", "Format");
     const linkSelect = linkRow.createEl("select", { cls: "dropdown" });
     const linkOptions = [
@@ -492,7 +492,7 @@ var NotePasteSettingTab = class extends import_obsidian.PluginSettingTab {
       containerEl,
       "tags",
       "Bases selon les m\xE9tadonn\xE9es",
-      "Le bouton \xAB Ouvrir la base \xBB choisit la base d\u2019apr\xE8s les tags et les propri\xE9t\xE9s de la note."
+      "Chaque r\xE8gle dit : si la note a ces tags ou propri\xE9t\xE9s, ouvre cette base."
     );
     const openControl = this.row(basesGroup, "external-link", "Ouvrir la base\u2026");
     this.segmented(
@@ -508,6 +508,10 @@ var NotePasteSettingTab = class extends import_obsidian.PluginSettingTab {
       }
     );
     containerEl.createDiv({ cls: "np-subtitle", text: "R\xE8gles" });
+    containerEl.createDiv({
+      cls: "np-section-desc np-help",
+      text: "Dans un m\xEAme champ, une seule valeur suffit. Si plusieurs r\xE8gles correspondent, tu choisis dans une liste."
+    });
     this.rulesEl = containerEl.createDiv({ cls: "np-rules" });
     this.renderRules();
   }

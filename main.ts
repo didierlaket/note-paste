@@ -572,7 +572,7 @@ class NotePasteSettingTab extends PluginSettingTab {
 		setIcon(this.savedEl.createSpan(), 'check');
 		this.savedEl.createSpan({ text: 'Enregistré' });
 
-		const buttons = this.section(containerEl, 'mouse-pointer-click', 'Boutons de la note', 'Choisis ceux qui s’affichent en haut de chaque note.');
+		const buttons = this.section(containerEl, 'mouse-pointer-click', 'Boutons de la note', 'Choisis ceux qui s’affichent en haut de chaque note (menu « ⋯ » sur mobile).');
 		this.toggleRow(buttons, 'link', 'Copier le lien', this.plugin.settings.showLinkButton, (v) => {
 			this.plugin.settings.showLinkButton = v;
 		});
@@ -586,7 +586,7 @@ class NotePasteSettingTab extends PluginSettingTab {
 			this.plugin.settings.showBaseButton = v;
 		});
 
-		const linkGroup = this.section(containerEl, 'link-2', 'Lien copié', 'Ce que contient le presse-papiers quand tu copies le lien.');
+		const linkGroup = this.section(containerEl, 'link-2', 'Lien copié', 'La référence copiée, à coller par exemple dans ton assistant IA.');
 		const linkRow = this.row(linkGroup, 'link', 'Format');
 		const linkSelect = linkRow.createEl('select', { cls: 'dropdown' });
 		const linkOptions: [LinkType, string][] = [
@@ -606,7 +606,7 @@ class NotePasteSettingTab extends PluginSettingTab {
 			containerEl,
 			'tags',
 			'Bases selon les métadonnées',
-			'Le bouton « Ouvrir la base » choisit la base d’après les tags et les propriétés de la note.',
+			'Chaque règle dit : si la note a ces tags ou propriétés, ouvre cette base.',
 		);
 		const openControl = this.row(basesGroup, 'external-link', 'Ouvrir la base…');
 		this.segmented<boolean>(
@@ -622,6 +622,10 @@ class NotePasteSettingTab extends PluginSettingTab {
 			},
 		);
 		containerEl.createDiv({ cls: 'np-subtitle', text: 'Règles' });
+		containerEl.createDiv({
+			cls: 'np-section-desc np-help',
+			text: 'Dans un même champ, une seule valeur suffit. Si plusieurs règles correspondent, tu choisis dans une liste.',
+		});
 		this.rulesEl = containerEl.createDiv({ cls: 'np-rules' });
 		this.renderRules();
 	}

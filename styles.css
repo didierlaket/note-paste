@@ -54,3 +54,4 @@
 .np-add { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 34px; margin-top: 4px; font-size: var(--font-ui-small); }
 .np-add svg { width: 14px; height: 14px; }
 .np-match { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.np-help { margin-bottom: 10px; }

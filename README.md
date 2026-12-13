@@ -1,58 +1,81 @@
 # NotePaste
 
-An Obsidian plugin that adds link, duplicate, and copy-text actions to the header of every Markdown note. Each button can be shown or hidden independently in the plugin settings.
+Copy a note, hand it to your AI assistant as a reference, then jump back to the right Base in one click.
 
-The interface is in French.
+NotePaste adds four buttons to the header of every Markdown note, on desktop and mobile. The interface is in French.
 
-## Features
+## Why
 
-- Copy an Obsidian URL (`obsidian://open?...`).
-- Copy the note's path relative to the vault folder.
-- Copy the absolute system path when the current device exposes it. This format may not be available on mobile.
-- Copy the entire current note text, including unsaved edits.
-- Duplicate the note in the same folder, copy unsaved edits, and open the new note. The name is made unique automatically, for example `Note (copie).md`, then `Note (copie 2).md` if needed.
-- Enable or disable **Copier le lien**, **Dupliquer la note**, and **Copier le texte** independently in the plugin settings. All three actions are enabled by default.
-- Use the **Copier le lien du document actif** command from the command palette and assign it a keyboard shortcut in **Settings → Hotkeys**.
-- Use **Dupliquer la note active** from the command palette and assign it a keyboard shortcut if desired.
-- Open the right Base for a note from its tags and properties (see below).
-- Works on desktop and mobile. The plugin does not send note names or contents to an external service.
+Working with an AI assistant usually goes like this: you need to point it at a note (by link, path or full text), then you want to get back to your board and pick the next one. NotePaste turns each of those steps into a single click.
 
-## Open a Base from the note's metadata
+## The four buttons
 
-Define rules in the plugin settings, under **Bases selon les métadonnées**:
+| Button (in the app) | What it does |
+| --- | --- |
+| **Copier le lien** | Copies a reference to the note, in the format you choose. |
+| **Copier le texte** | Copies the whole note, including unsaved edits. |
+| **Dupliquer la note** | Creates a copy in the same folder and opens it. |
+| **Ouvrir la base** | Opens the Base that matches the note's tags and properties. |
 
-- A rule matches on tags and on any frontmatter property (for example `platform` or `status`), then opens a `.base` file on its default view or on a chosen view.
-- Each tag or property criterion accepts several values; one of them is enough. A property with no value matches any note that has it.
-- When a rule has several criteria, choose whether the note must match all of them or at least one.
-- A parent tag also matches its sub-tags (`youtube` matches `youtube/idées`). Tags are read from the frontmatter and from `#tags` in the note.
-- If several rules match, a picker lets you choose. If none match, a notice is shown. Overlapping rules are flagged in the settings.
-- The action is available as a header button (the "⋯" menu on mobile), in the note's file menu, and as the command **Ouvrir la base associée à la note**.
-- The view is selected by opening `file.base#View name`. If Obsidian ignores the view part, the Base opens on its default view.
-- Opening a Base requires the Bases core plugin, available in recent Obsidian versions.
+Each button can be shown or hidden in the plugin settings. On mobile, they are in the note's "⋯" menu.
 
-The duplicate contains the note's Markdown text. Links and embedded attachments are kept as written and continue to reference their existing targets.
+### Link formats
+
+- **Obsidian URL**: `obsidian://open?vault=...&file=...`
+- **Path in the vault**: `Folder/Note.md`, handy for an assistant that already works inside your vault.
+- **System path**: the full path on your computer. Not available on mobile.
+
+### Duplicates
+
+The copy is named `Note (copie).md`, then `Note (copie 2).md`, and so on. Links and embeds are kept as written and point to the same targets.
+
+## Open the right Base
+
+In the plugin settings, under **Bases selon les métadonnées**, add rules that read: *if the note has these tags or properties, open this Base and this view*.
+
+Example: notes tagged `#youtube` with `platform: shorts` open `Youtube.base` on its `Kanban` view.
+
+1. Select **Ajouter une règle**.
+2. Choose one or more tags, and/or add a frontmatter property such as `platform` or `status`, with the values you want. Suggestions come from your own notes.
+3. Choose the Base and, optionally, one of its views.
+
+How matching works:
+
+- Within one field, any value is enough (`shorts` **or** `tiktok`). A property with no value matches any note that has it.
+- With several criteria, choose whether the note must match **all of them** (**Tous les critères**) or **at least one** (**Au moins un**).
+- A parent tag also matches its sub-tags: `youtube` matches `youtube/idées`.
+- Tags are read from the frontmatter and from `#tags` in the text.
+- If several rules match, you pick one from a list. Rules that may overlap are flagged in the settings. Use ↑ / ↓ to set their order in that list.
+- The Base can open in a new tab or in the current one.
+
+The view is selected by opening `file.base#View name`. If Obsidian ignores the view name, the Base opens on its default view. Opening a Base requires the Bases core plugin.
+
+## Commands
+
+All available from the command palette, so you can give them a hotkey or add them to the mobile toolbar:
+
+- **Copier le lien du document actif**
+- **Dupliquer la note active**
+- **Ouvrir la base associée à la note** (also in the note's file menu)
+
+## Privacy
+
+NotePaste makes no network requests and collects nothing. It writes to your clipboard only when you use a copy button or command.
 
 ## Install manually
 
 1. In your vault, create `.obsidian/plugins/note-paste/`.
-2. Copy `main.js`, `manifest.json`, and `styles.css` from this project into that folder.
+2. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/didierlaket/note-paste/releases/latest) into that folder.
 3. In Obsidian, open **Settings → Community plugins** and enable **NotePaste**.
-
-The folder inside `.obsidian/plugins` must be named `note-paste` to match the plugin ID in `manifest.json`. The project folder itself can have a different name.
 
 ## Development
 
-Install the dependencies and start the watch build:
-
 ```bash
 npm install
-npm run dev
+npm run dev     # watch build
+npm run build   # type check and production bundle
 ```
 
-To run the TypeScript check and create a production bundle:
+## License
 
-```bash
-npm run build
-```
-
-After changing the plugin source, reload Obsidian using the command palette or disable and re-enable the plugin.
+[0BSD](LICENSE)
