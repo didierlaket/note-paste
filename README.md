@@ -60,7 +60,7 @@ All available from the command palette, so you can give them a hotkey or add the
 
 ## Privacy
 
-NotePaste makes no network requests and collects nothing. It writes to your clipboard only when you use a copy button or command.
+NotePaste makes no network requests and collects nothing. It writes to your clipboard only when you use a copy button or command. It never reads the clipboard. It lists the files of your vault only to offer your Bases, property names and values in the settings.
 
 ## Install manually
 
@@ -75,6 +75,8 @@ npm install
 npm run dev     # watch build
 npm run build   # type check and production bundle
 ```
+
+Pushing a tag that matches the version in `manifest.json` builds the plugin on GitHub, attests the files and creates the release.
 
 ## License
 
