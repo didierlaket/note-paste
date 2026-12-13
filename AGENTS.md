@@ -4,7 +4,8 @@ Obsidian community plugin. It adds header buttons to copy a note's link or text,
 
 ## Layout
 
-- `main.ts`: all the source code (rule matching, commands, settings tab).
+- `main.ts`: plugin code (rule matching, commands, settings tab).
+- `i18n.ts`: translations, chosen from Obsidian's language.
 - `main.js`: build output, committed. Never edit it by hand.
 - `styles.css`: settings styles. Use Obsidian CSS variables only, no hard-coded colors.
 - `manifest.json`, `versions.json`: plugin metadata.
@@ -22,7 +23,7 @@ There is no test suite. To check the code against Obsidian's review rules, run `
 
 ## Constraints
 
-- UI text is in French. README, `manifest.json` description and release notes are in English.
+- Every UI string goes through `t()` in `i18n.ts`, translated in English, French, Spanish, German and Simplified Chinese. README, `manifest.json` description and release notes are in English.
 - Must work on desktop and mobile: Obsidian API only, no Node or Electron APIs, `isDesktopOnly` stays `false`.
 - Never change the plugin `id` (`note-paste`): users would lose their settings.
 - Settings saved by older versions must keep loading (see `sanitizeRules`).

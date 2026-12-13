@@ -9,5 +9,5 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["main.ts"]
+	"include": ["main.ts", "i18n.ts"]
 }

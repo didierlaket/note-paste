@@ -1,6 +1,6 @@
 {
 	"name": "note-paste",
-	"version": "0.4.4",
+	"version": "0.5.0",
 	"description": "Copy a note link or text, duplicate the note, and open the Base that matches its tags and properties.",
 	"main": "main.js",
 	"type": "module",

@@ -2,7 +2,7 @@
 
 Copy a note, hand it to your AI assistant as a reference, then jump back to the right Base in one click.
 
-NotePaste adds four buttons to the header of every Markdown note, on desktop and mobile. The interface is in French.
+NotePaste adds four buttons to the header of every Markdown note, on desktop and mobile. The interface follows Obsidian's language: English, French, Spanish, German or Simplified Chinese (English otherwise).
 
 ## Why
 
@@ -10,12 +10,12 @@ Working with an AI assistant usually goes like this: you need to point it at a n
 
 ## The four buttons
 
-| Button (in the app) | What it does |
+| Button | What it does |
 | --- | --- |
-| **Copier le lien** | Copies a reference to the note, in the format you choose. |
-| **Copier le texte** | Copies the whole note, including unsaved edits. |
-| **Dupliquer la note** | Creates a copy in the same folder and opens it. |
-| **Ouvrir la base** | Opens the Base that matches the note's tags and properties. |
+| **Copy link** | Copies a reference to the note, in the format you choose. |
+| **Copy text** | Copies the whole note, including unsaved edits. |
+| **Duplicate note** | Creates a copy in the same folder and opens it. |
+| **Open Base** | Opens the Base that matches the note's tags and properties. |
 
 Each button can be shown or hidden in the plugin settings. On mobile, they are in the note's "⋯" menu.
 
@@ -31,18 +31,18 @@ The copy is named `Note (copie).md`, then `Note (copie 2).md`, and so on. Links 
 
 ## Open the right Base
 
-In the plugin settings, under **Bases selon les métadonnées**, add rules that read: *if the note has these tags or properties, open this Base and this view*.
+In the plugin settings, under **Bases by metadata**, add rules that read: *if the note has these tags or properties, open this Base and this view*.
 
 Example: notes tagged `#youtube` with `platform: shorts` open `Youtube.base` on its `Kanban` view.
 
-1. Select **Ajouter une règle**.
+1. Select **Add a rule**.
 2. Choose one or more tags, and/or add a frontmatter property such as `platform` or `status`, with the values you want. Suggestions come from your own notes.
 3. Choose the Base and, optionally, one of its views.
 
 How matching works:
 
 - Within one field, any value is enough (`shorts` **or** `tiktok`). A property with no value matches any note that has it.
-- With several criteria, choose whether the note must match **all of them** (**Tous les critères**) or **at least one** (**Au moins un**).
+- With several criteria, choose whether the note must match **all of them** (**All criteria**) or **at least one** (**At least one**).
 - A parent tag also matches its sub-tags: `youtube` matches `youtube/idées`.
 - Tags are read from the frontmatter and from `#tags` in the text.
 - If several rules match, you pick one from a list. Rules that may overlap are flagged in the settings. Use ↑ / ↓ to set their order in that list.
@@ -54,9 +54,9 @@ The view is selected by opening `file.base#View name`. If Obsidian ignores the v
 
 All available from the command palette, so you can give them a hotkey or add them to the mobile toolbar:
 
-- **Copier le lien du document actif**
-- **Dupliquer la note active**
-- **Ouvrir la base associée à la note** (also in the note's file menu)
+- **Copy link to active note**
+- **Duplicate active note**
+- **Open the Base for this note** (also in the note's file menu)
 
 ## Privacy
 

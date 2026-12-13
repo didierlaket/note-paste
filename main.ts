@@ -11,6 +11,7 @@ import {
 	parseYaml,
 	setIcon,
 } from 'obsidian';
+import { t } from './i18n';
 
 type LinkType = 'obsidian-url' | 'vault-path' | 'absolute-path';
 
@@ -130,9 +131,9 @@ function rulesOverlap(a: BaseRule, b: BaseRule): string[] {
 
 function describeCriteria(rule: BaseRule): string {
 	const parts: string[] = [];
-	if (rule.tags.length) parts.push(rule.tags.map((t) => `#${t}`).join(' ou '));
-	for (const p of rule.props) parts.push(p.values.length ? `${p.key} : ${p.values.join(' ou ')}` : p.key);
-	return parts.join(rule.match === 'all' ? ' et ' : ' ou ');
+	if (rule.tags.length) parts.push(rule.tags.map((t) => `#${t}`).join(t('or')));
+	for (const p of rule.props) parts.push(p.values.length ? `${p.key} : ${p.values.join(t('or'))}` : p.key);
+	return parts.join(rule.match === 'all' ? t('and') : t('or'));
 }
 
 function sanitizeRules(value: unknown): BaseRule[] {
@@ -191,14 +192,14 @@ export default class NotePastePlugin extends Plugin {
 		this.addSettingTab(new NotePasteSettingTab(this.app, this));
 		this.addCommand({
 			id: 'copy-document-link',
-			name: 'Copier le lien du document actif',
+			name: t('cmdCopyLink'),
 			callback: () => {
 				void this.copyActiveFileLink();
 			},
 		});
 		this.addCommand({
 			id: 'duplicate-active-note',
-			name: 'Dupliquer la note active',
+			name: t('cmdDuplicate'),
 			callback: () => {
 				void this.duplicateActiveNote();
 			},
@@ -206,7 +207,7 @@ export default class NotePastePlugin extends Plugin {
 
 		this.addCommand({
 			id: 'open-base-for-note-tags',
-			name: 'Ouvrir la base associée à la note',
+			name: t('openNoteBase'),
 			callback: () => {
 				void this.openBaseForNote(this.app.workspace.getActiveFile());
 			},
@@ -216,7 +217,7 @@ export default class NotePastePlugin extends Plugin {
 				if (!(file instanceof TFile) || file.extension !== 'md') return;
 				menu.addItem((item) =>
 					item
-						.setTitle('Ouvrir la base associée à la note')
+						.setTitle(t('openNoteBase'))
 						.setIcon('layout-dashboard')
 						.onClick(() => {
 							void this.openBaseForNote(file);
@@ -242,7 +243,7 @@ export default class NotePastePlugin extends Plugin {
 		const actions = this.headerActions.get(view) ?? {};
 
 		if (this.settings.showLinkButton && !actions.link) {
-			actions.link = this.addHeaderAction(view, 'link', 'Copier le lien du document', () => {
+			actions.link = this.addHeaderAction(view, 'link', t('copyLinkAction'), () => {
 				void this.copyFileLink(view.file);
 			});
 		} else if (!this.settings.showLinkButton && actions.link) {
@@ -251,7 +252,7 @@ export default class NotePastePlugin extends Plugin {
 		}
 
 		if (this.settings.showBaseButton && !actions.base) {
-			actions.base = this.addHeaderAction(view, 'layout-dashboard', 'Ouvrir la base associée à la note', () => {
+			actions.base = this.addHeaderAction(view, 'layout-dashboard', t('openNoteBase'), () => {
 				void this.openBaseForNote(view.file);
 			});
 		} else if (!this.settings.showBaseButton && actions.base) {
@@ -260,7 +261,7 @@ export default class NotePastePlugin extends Plugin {
 		}
 
 		if (this.settings.showDuplicateButton && !actions.duplicate) {
-			actions.duplicate = this.addHeaderAction(view, 'copy-plus', 'Dupliquer la note', () => {
+			actions.duplicate = this.addHeaderAction(view, 'copy-plus', t('duplicateNote'), () => {
 				void this.duplicateNote(view);
 			});
 		} else if (!this.settings.showDuplicateButton && actions.duplicate) {
@@ -269,7 +270,7 @@ export default class NotePastePlugin extends Plugin {
 		}
 
 		if (this.settings.showTextButton && !actions.text) {
-			actions.text = this.addHeaderAction(view, 'copy', 'Copier tout le texte du document', () => {
+			actions.text = this.addHeaderAction(view, 'copy', t('copyTextAction'), () => {
 				void this.copyFileText(view);
 			});
 		} else if (!this.settings.showTextButton && actions.text) {
@@ -326,13 +327,13 @@ export default class NotePastePlugin extends Plugin {
 
 	private async openBaseForNote(file: TFile | null): Promise<void> {
 		if (!file) {
-			new Notice('Aucune note active.');
+			new Notice(t('noActiveNote'));
 			return;
 		}
 
 		const matches = this.getMatchingRules(file);
 		if (matches.length === 0) {
-			new Notice('Aucune règle ne correspond à cette note.');
+			new Notice(t('noRuleMatches'));
 			return;
 		}
 
@@ -349,7 +350,7 @@ export default class NotePastePlugin extends Plugin {
 	async openRule(rule: BaseRule): Promise<void> {
 		const base = this.app.vault.getAbstractFileByPath(rule.basePath);
 		if (!(base instanceof TFile)) {
-			new Notice(`Base introuvable : ${rule.basePath}`);
+			new Notice(t('baseNotFound', { path: rule.basePath }));
 			return;
 		}
 
@@ -358,7 +359,7 @@ export default class NotePastePlugin extends Plugin {
 		try {
 			await this.app.workspace.openLinkText(linkText, '', this.settings.baseInNewTab);
 		} catch {
-			new Notice('Impossible d’ouvrir cette base.');
+			new Notice(t('cannotOpenBase'));
 		}
 	}
 
@@ -382,7 +383,7 @@ export default class NotePastePlugin extends Plugin {
 	private async duplicateActiveNote(): Promise<void> {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 		if (!view) {
-			new Notice('Ouvrez une note Markdown pour la dupliquer.');
+			new Notice(t('openMarkdownToDuplicate'));
 			return;
 		}
 
@@ -392,7 +393,7 @@ export default class NotePastePlugin extends Plugin {
 	private async duplicateNote(view: MarkdownView): Promise<void> {
 		const sourceFile = view.file;
 		if (!sourceFile) {
-			new Notice('Aucune note active à dupliquer.');
+			new Notice(t('nothingToDuplicate'));
 			return;
 		}
 
@@ -402,7 +403,7 @@ export default class NotePastePlugin extends Plugin {
 
 		try {
 			while (!duplicateFile) {
-				const copyLabel = copyNumber === 1 ? 'copie' : `copie ${copyNumber}`;
+				const copyLabel = copyNumber === 1 ? t('copyLabel') : `${t('copyLabel')} ${copyNumber}`;
 				const parentPath = sourceFile.parent?.path ?? '';
 				const extension = sourceFile.extension ? `.${sourceFile.extension}` : '';
 				const fileName = `${sourceFile.basename} (${copyLabel})${extension}`;
@@ -424,21 +425,21 @@ export default class NotePastePlugin extends Plugin {
 				}
 			}
 		} catch {
-			new Notice('Impossible de créer une copie de cette note.');
+			new Notice(t('duplicateFailed'));
 			return;
 		}
 
 		try {
 			await view.leaf.openFile(duplicateFile);
-			new Notice(`Note dupliquée : ${duplicateFile.basename}`);
+			new Notice(t('duplicated', { name: duplicateFile.basename }));
 		} catch {
-			new Notice(`La copie a été créée, mais n’a pas pu être ouverte : ${duplicateFile.basename}`);
+			new Notice(t('duplicatedNotOpened', { name: duplicateFile.basename }));
 		}
 	}
 
 	private async copyFileLink(file: TFile | null): Promise<void> {
 		if (!file) {
-			new Notice('Aucun document actif à copier.');
+			new Notice(t('nothingToCopy'));
 			return;
 		}
 
@@ -446,31 +447,31 @@ export default class NotePastePlugin extends Plugin {
 		try {
 			link = this.createLink(file);
 		} catch (error) {
-			new Notice(error instanceof Error ? error.message : 'Impossible de créer ce lien.');
+			new Notice(error instanceof Error ? error.message : t('cannotCreateLink'));
 			return;
 		}
 
-		await this.writeToClipboard(link, 'Lien du document copié.');
+		await this.writeToClipboard(link, t('linkCopied'));
 	}
 
 	private async copyFileText(view: MarkdownView): Promise<void> {
 		if (!view.file) {
-			new Notice('Aucun document actif à copier.');
+			new Notice(t('nothingToCopy'));
 			return;
 		}
 
-		await this.writeToClipboard(view.editor.getValue(), 'Texte complet du document copié.');
+		await this.writeToClipboard(view.editor.getValue(), t('textCopied'));
 	}
 
 	private async writeToClipboard(text: string, successMessage: string): Promise<void> {
 		try {
 			if (!navigator.clipboard?.writeText) {
-				throw new Error('Le presse-papiers n’est pas disponible.');
+				throw new Error(t('clipboardUnavailable'));
 			}
 			await navigator.clipboard.writeText(text);
 			new Notice(successMessage);
 		} catch {
-			new Notice('Impossible de copier dans le presse-papiers.');
+			new Notice(t('clipboardFailed'));
 		}
 	}
 
@@ -485,7 +486,7 @@ export default class NotePastePlugin extends Plugin {
 					getFullPath?: (path: string) => string;
 				};
 				if (typeof adapter.getFullPath !== 'function') {
-					throw new Error('Le chemin absolu n’est pas disponible sur cet appareil.');
+					throw new Error(t('noSystemPath'));
 				}
 				return adapter.getFullPath(file.path);
 			}
@@ -500,7 +501,7 @@ class RulePickerModal extends SuggestModal<BaseRule> {
 		private readonly onChoose: (rule: BaseRule) => void,
 	) {
 		super(app);
-		this.setPlaceholder('Plusieurs règles correspondent : choisissez une base');
+		this.setPlaceholder(t('pickerPlaceholder'));
 	}
 
 	getSuggestions(query: string): BaseRule[] {
@@ -570,29 +571,29 @@ class NotePasteSettingTab extends PluginSettingTab {
 		heroText.createDiv({ cls: 'np-hero-title', text: 'NotePaste' });
 		this.savedEl = hero.createDiv({ cls: 'np-saved' });
 		setIcon(this.savedEl.createSpan(), 'check');
-		this.savedEl.createSpan({ text: 'Enregistré' });
+		this.savedEl.createSpan({ text: t('saved') });
 
-		const buttons = this.section(containerEl, 'mouse-pointer-click', 'Boutons de la note', 'Choisis ceux qui s’affichent en haut de chaque note (menu « ⋯ » sur mobile).');
-		this.toggleRow(buttons, 'link', 'Copier le lien', this.plugin.settings.showLinkButton, (v) => {
+		const buttons = this.section(containerEl, 'mouse-pointer-click', t('buttonsTitle'), t('buttonsDesc'));
+		this.toggleRow(buttons, 'link', t('copyLink'), this.plugin.settings.showLinkButton, (v) => {
 			this.plugin.settings.showLinkButton = v;
 		});
-		this.toggleRow(buttons, 'copy', 'Copier le texte', this.plugin.settings.showTextButton, (v) => {
+		this.toggleRow(buttons, 'copy', t('copyText'), this.plugin.settings.showTextButton, (v) => {
 			this.plugin.settings.showTextButton = v;
 		});
-		this.toggleRow(buttons, 'copy-plus', 'Dupliquer la note', this.plugin.settings.showDuplicateButton, (v) => {
+		this.toggleRow(buttons, 'copy-plus', t('duplicateNote'), this.plugin.settings.showDuplicateButton, (v) => {
 			this.plugin.settings.showDuplicateButton = v;
 		});
-		this.toggleRow(buttons, 'layout-dashboard', 'Ouvrir la base', this.plugin.settings.showBaseButton, (v) => {
+		this.toggleRow(buttons, 'layout-dashboard', t('openBase'), this.plugin.settings.showBaseButton, (v) => {
 			this.plugin.settings.showBaseButton = v;
 		});
 
-		const linkGroup = this.section(containerEl, 'link-2', 'Lien copié', 'La référence copiée, à coller par exemple dans ton assistant IA.');
-		const linkRow = this.row(linkGroup, 'link', 'Format');
+		const linkGroup = this.section(containerEl, 'link-2', t('linkTitle'), t('linkDesc'));
+		const linkRow = this.row(linkGroup, 'link', t('format'));
 		const linkSelect = linkRow.createEl('select', { cls: 'dropdown' });
 		const linkOptions: [LinkType, string][] = [
-			['obsidian-url', 'URL Obsidian'],
-			['vault-path', 'Chemin dans le coffre'],
-			['absolute-path', 'Chemin système (ordinateur)'],
+			['obsidian-url', t('obsidianUrl')],
+			['vault-path', t('vaultPath')],
+			['absolute-path', t('systemPath')],
 		];
 		for (const [value, label] of linkOptions) linkSelect.createEl('option', { value, text: label });
 		linkSelect.value = this.plugin.settings.linkType;
@@ -605,15 +606,15 @@ class NotePasteSettingTab extends PluginSettingTab {
 		const basesGroup = this.section(
 			containerEl,
 			'tags',
-			'Bases selon les métadonnées',
-			'Chaque règle dit : si la note a ces tags ou propriétés, ouvre cette base.',
+			t('basesTitle'),
+			t('basesDesc'),
 		);
-		const openControl = this.row(basesGroup, 'external-link', 'Ouvrir la base…');
+		const openControl = this.row(basesGroup, 'external-link', t('openBaseIn'));
 		this.segmented<boolean>(
 			openControl,
 			[
-				[true, 'Dans un nouvel onglet'],
-				[false, 'Dans l’onglet actuel'],
+				[true, t('inNewTab')],
+				[false, t('inCurrentTab')],
 			],
 			this.plugin.settings.baseInNewTab,
 			(value) => {
@@ -621,10 +622,10 @@ class NotePasteSettingTab extends PluginSettingTab {
 				void this.save();
 			},
 		);
-		containerEl.createDiv({ cls: 'np-subtitle', text: 'Règles' });
+		containerEl.createDiv({ cls: 'np-subtitle', text: t('rules') });
 		containerEl.createDiv({
 			cls: 'np-section-desc np-help',
-			text: 'Dans un même champ, une seule valeur suffit. Si plusieurs règles correspondent, tu choisis dans une liste.',
+			text: t('rulesHelp'),
 		});
 		this.rulesEl = containerEl.createDiv({ cls: 'np-rules' });
 		this.renderRules();
@@ -708,8 +709,8 @@ class NotePasteSettingTab extends PluginSettingTab {
 		if (rules.length === 0) {
 			const empty = el.createDiv({ cls: 'np-empty' });
 			setIcon(empty.createDiv({ cls: 'np-empty-icon' }), 'layout-dashboard');
-			empty.createDiv({ text: 'Aucune règle pour le moment.' });
-			empty.createEl('small', { text: 'Ex. : #youtube et platform : shorts ouvrent la base Youtube.' });
+			empty.createDiv({ text: t('noRules') });
+			empty.createEl('small', { text: t('noRulesExample') });
 		}
 
 		const baseFiles = this.app.vault
@@ -725,18 +726,18 @@ class NotePasteSettingTab extends PluginSettingTab {
 			const baseName = rule.basePath ? (rule.basePath.split('/').pop() ?? '').replace(/\.base$/, '') : '';
 			head.createSpan({
 				cls: 'np-card-title',
-				text: baseName ? (rule.view ? `${baseName} › ${rule.view}` : baseName) : 'Nouvelle règle',
+				text: baseName ? (rule.view ? `${baseName} › ${rule.view}` : baseName) : t('newRule'),
 			});
 			const actions = head.createDiv({ cls: 'np-card-actions' });
-			this.iconButton(actions, 'arrow-up', 'Monter', () => {
+			this.iconButton(actions, 'arrow-up', t('moveUp'), () => {
 				[rules[index - 1], rules[index]] = [rules[index], rules[index - 1]];
 				rerender();
 			}, index === 0);
-			this.iconButton(actions, 'arrow-down', 'Descendre', () => {
+			this.iconButton(actions, 'arrow-down', t('moveDown'), () => {
 				[rules[index + 1], rules[index]] = [rules[index], rules[index + 1]];
 				rerender();
 			}, index === rules.length - 1);
-			this.iconButton(actions, 'trash-2', 'Supprimer la règle', () => {
+			this.iconButton(actions, 'trash-2', t('deleteRule'), () => {
 				rules.splice(index, 1);
 				rerender();
 			});
@@ -755,7 +756,7 @@ class NotePasteSettingTab extends PluginSettingTab {
 				const row = card.createDiv({ cls: 'np-tags' });
 				row.createSpan({ cls: 'np-field-label', text: label });
 				for (const value of values) {
-					const chip = row.createEl('button', { cls: 'np-chip', attr: { 'aria-label': `Retirer ${value}` } });
+					const chip = row.createEl('button', { cls: 'np-chip', attr: { 'aria-label': t('removeValue', { value }) } });
 					chip.createSpan({ text: `${prefix}${value}` });
 					setIcon(chip.createSpan({ cls: 'np-chip-x' }), 'x');
 					chip.addEventListener('click', () => {
@@ -776,7 +777,7 @@ class NotePasteSettingTab extends PluginSettingTab {
 			};
 
 			criterionRow(
-				'Tags',
+				t('tags'),
 				rule.tags,
 				'#',
 				`${rule.id}:tags`,
@@ -790,7 +791,7 @@ class NotePasteSettingTab extends PluginSettingTab {
 				(tag) => {
 					rule.tags = rule.tags.filter((t) => t !== tag);
 				},
-				rule.tags.length ? 'Ajouter…' : 'Choisir un tag…',
+				rule.tags.length ? t('add') : t('chooseTag'),
 			);
 
 			rule.props.forEach((criterion, p) => {
@@ -810,9 +811,9 @@ class NotePasteSettingTab extends PluginSettingTab {
 					(value) => {
 						criterion.values = criterion.values.filter((v) => v !== value);
 					},
-					criterion.values.length ? 'Ajouter…' : 'Toute valeur, ou choisir…',
+					criterion.values.length ? t('add') : t('anyValue'),
 				);
-				this.iconButton(row, 'x', `Supprimer le critère ${criterion.key}`, () => {
+				this.iconButton(row, 'x', t('removeCriterion', { key: criterion.key }), () => {
 					rule.props.splice(p, 1);
 					rerender();
 				});
@@ -823,7 +824,7 @@ class NotePasteSettingTab extends PluginSettingTab {
 			const keyInput = newProp.createEl('input', {
 				type: 'text',
 				cls: 'np-tag-input',
-				placeholder: 'Ajouter une métadonnée (ex. platform)…',
+				placeholder: t('addProperty'),
 			});
 			const addKey = (raw: string): void => {
 				const key = raw.trim();
@@ -849,12 +850,12 @@ class NotePasteSettingTab extends PluginSettingTab {
 
 			if (rule.props.length + (rule.tags.length ? 1 : 0) > 1) {
 				const matchRow = card.createDiv({ cls: 'np-match' });
-				matchRow.createSpan({ cls: 'np-field-label', text: 'La note doit remplir' });
+				matchRow.createSpan({ cls: 'np-field-label', text: t('mustMatch') });
 				this.segmented<MatchMode>(
 					matchRow,
 					[
-						['all', 'Tous les critères'],
-						['any', 'Au moins un'],
+						['all', t('matchAll')],
+						['any', t('matchAny')],
 					],
 					rule.match,
 					(value) => {
@@ -867,24 +868,24 @@ class NotePasteSettingTab extends PluginSettingTab {
 			const pick = card.createDiv({ cls: 'np-pick' });
 
 			const baseWrap = pick.createDiv({ cls: 'np-pick-item' });
-			baseWrap.createSpan({ cls: 'np-field-label', text: 'Base' });
+			baseWrap.createSpan({ cls: 'np-field-label', text: t('base') });
 			const baseSelect = baseWrap.createEl('select', { cls: 'dropdown' });
-			baseSelect.createEl('option', { value: '', text: 'Choisir une base…' });
+			baseSelect.createEl('option', { value: '', text: t('chooseBase') });
 			for (const f of baseFiles) baseSelect.createEl('option', { value: f.path, text: f.path });
 			if (rule.basePath && !baseFiles.some((f) => f.path === rule.basePath)) {
-				baseSelect.createEl('option', { value: rule.basePath, text: `${rule.basePath} (introuvable)` });
+				baseSelect.createEl('option', { value: rule.basePath, text: t('notFound', { name: rule.basePath }) });
 			}
 			baseSelect.value = rule.basePath;
 
 			const viewWrap = pick.createDiv({ cls: 'np-pick-item' });
-			viewWrap.createSpan({ cls: 'np-field-label', text: 'Vue' });
+			viewWrap.createSpan({ cls: 'np-field-label', text: t('view') });
 			const viewSelect = viewWrap.createEl('select', { cls: 'dropdown' });
-			viewSelect.createEl('option', { value: '', text: 'Vue par défaut' });
+			viewSelect.createEl('option', { value: '', text: t('defaultView') });
 			viewSelect.disabled = !rule.basePath;
 			void this.plugin.getBaseViews(rule.basePath).then((views) => {
 				for (const v of views) viewSelect.createEl('option', { value: v, text: v });
 				if (rule.view && !views.includes(rule.view)) {
-					viewSelect.createEl('option', { value: rule.view, text: `${rule.view} (introuvable)` });
+					viewSelect.createEl('option', { value: rule.view, text: t('notFound', { name: rule.view }) });
 				}
 				viewSelect.value = rule.view;
 			});
@@ -913,14 +914,14 @@ class NotePasteSettingTab extends PluginSettingTab {
 				const warn = card.createDiv({ cls: 'np-warning' });
 				setIcon(warn.createSpan(), 'triangle-alert');
 				warn.createSpan({
-					text: `Partage ${[...new Set(shared)].join(', ')} avec la règle ${[...overlaps].join(', ')} : un choix sera proposé.`,
+					text: t('overlap', { shared: [...new Set(shared)].join(', '), rules: [...overlaps].join(', ') }),
 				});
 			}
 		});
 
 		const add = el.createEl('button', { cls: 'np-add mod-cta' });
 		setIcon(add.createSpan(), 'plus');
-		add.createSpan({ text: 'Ajouter une règle' });
+		add.createSpan({ text: t('addRule') });
 		add.addEventListener('click', () => {
 			const rule = newRule();
 			rules.push(rule);

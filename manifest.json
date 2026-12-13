@@ -1,8 +1,8 @@
 {
 	"id": "note-paste",
 	"name": "NotePaste",
-	"version": "0.4.4",
-	"minAppVersion": "1.5.12",
+	"version": "0.5.0",
+	"minAppVersion": "1.8.7",
 	"description": "Copy a note link or text, duplicate the note, and open the Base that matches its tags and properties.",
 	"author": "Didier",
 	"isDesktopOnly": false
