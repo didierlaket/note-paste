@@ -34,11 +34,11 @@ The duplicate contains the note's Markdown text. Links and embedded attachments 
 
 ## Install manually
 
-1. In your vault, create `.obsidian/plugins/copy-note-link/`.
+1. In your vault, create `.obsidian/plugins/note-paste/`.
 2. Copy `main.js`, `manifest.json`, and `styles.css` from this project into that folder.
 3. In Obsidian, open **Settings → Community plugins** and enable **NotePaste**.
 
-The folder inside `.obsidian/plugins` must be named `copy-note-link` to match the plugin ID in `manifest.json`. The project folder itself can have a different name.
+The folder inside `.obsidian/plugins` must be named `note-paste` to match the plugin ID in `manifest.json`. The project folder itself can have a different name.
 
 ## Development
 

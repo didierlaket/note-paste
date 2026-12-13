@@ -20,7 +20,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // main.ts
 var main_exports = {};
 __export(main_exports, {
-  default: () => CopyNoteLinkPlugin
+  default: () => NotePastePlugin
 });
 module.exports = __toCommonJS(main_exports);
 var import_obsidian = require("obsidian");
@@ -111,7 +111,7 @@ function sanitizeRules(value) {
     view: typeof r.view === "string" ? r.view : ""
   }));
 }
-var CopyNoteLinkPlugin = class extends import_obsidian.Plugin {
+var NotePastePlugin = class extends import_obsidian.Plugin {
   constructor() {
     super(...arguments);
     this.settings = { ...DEFAULT_SETTINGS };
@@ -139,7 +139,7 @@ var CopyNoteLinkPlugin = class extends import_obsidian.Plugin {
     if (typeof this.settings.showDuplicateButton !== "boolean") {
       this.settings.showDuplicateButton = DEFAULT_SETTINGS.showDuplicateButton;
     }
-    this.addSettingTab(new CopyNoteLinkSettingTab(this.app, this));
+    this.addSettingTab(new NotePasteSettingTab(this.app, this));
     this.addCommand({
       id: "copy-document-link",
       name: "Copier le lien du document actif",
@@ -441,7 +441,7 @@ var ListSuggest = class extends import_obsidian.AbstractInputSuggest {
     this.close();
   }
 };
-var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
+var NotePasteSettingTab = class extends import_obsidian.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -452,12 +452,12 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.addClass("cop-settings");
-    const hero = containerEl.createDiv({ cls: "cop-hero" });
-    (0, import_obsidian.setIcon)(hero.createDiv({ cls: "cop-hero-icon" }), "clipboard-paste");
-    const heroText = hero.createDiv({ cls: "cop-hero-text" });
-    heroText.createDiv({ cls: "cop-hero-title", text: "NotePaste" });
-    this.savedEl = hero.createDiv({ cls: "cop-saved" });
+    containerEl.addClass("np-settings");
+    const hero = containerEl.createDiv({ cls: "np-hero" });
+    (0, import_obsidian.setIcon)(hero.createDiv({ cls: "np-hero-icon" }), "clipboard-paste");
+    const heroText = hero.createDiv({ cls: "np-hero-text" });
+    heroText.createDiv({ cls: "np-hero-title", text: "NotePaste" });
+    this.savedEl = hero.createDiv({ cls: "np-saved" });
     (0, import_obsidian.setIcon)(this.savedEl.createSpan(), "check");
     this.savedEl.createSpan({ text: "Enregistr\xE9" });
     const buttons = this.section(containerEl, "mouse-pointer-click", "Boutons de la note", "Choisis ceux qui s\u2019affichent en haut de chaque note.");
@@ -507,8 +507,8 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
         void this.save();
       }
     );
-    containerEl.createDiv({ cls: "cop-subtitle", text: "R\xE8gles" });
-    this.rulesEl = containerEl.createDiv({ cls: "cop-rules" });
+    containerEl.createDiv({ cls: "np-subtitle", text: "R\xE8gles" });
+    this.rulesEl = containerEl.createDiv({ cls: "np-rules" });
     this.renderRules();
   }
   async save(refreshHeader = false) {
@@ -523,18 +523,18 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
     }, 1500);
   }
   section(parent, icon, title, desc) {
-    const el = parent.createDiv({ cls: "cop-section" });
-    const head = el.createDiv({ cls: "cop-section-head" });
-    (0, import_obsidian.setIcon)(head.createSpan({ cls: "cop-section-icon" }), icon);
+    const el = parent.createDiv({ cls: "np-section" });
+    const head = el.createDiv({ cls: "np-section-head" });
+    (0, import_obsidian.setIcon)(head.createSpan({ cls: "np-section-icon" }), icon);
     head.createSpan({ text: title });
-    el.createDiv({ cls: "cop-section-desc", text: desc });
-    return parent.createDiv({ cls: "cop-group" });
+    el.createDiv({ cls: "np-section-desc", text: desc });
+    return parent.createDiv({ cls: "np-group" });
   }
   row(parent, icon, label) {
-    const row = parent.createDiv({ cls: "cop-row" });
+    const row = parent.createDiv({ cls: "np-row" });
     void icon;
-    row.createDiv({ cls: "cop-row-label", text: label });
-    return row.createDiv({ cls: "cop-row-control" });
+    row.createDiv({ cls: "np-row-label", text: label });
+    return row.createDiv({ cls: "np-row-control" });
   }
   toggleRow(parent, icon, label, value, onChange) {
     const control = this.row(parent, icon, label);
@@ -549,7 +549,7 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
     });
   }
   segmented(parent, options, current, onPick) {
-    const seg = parent.createDiv({ cls: "cop-seg" });
+    const seg = parent.createDiv({ cls: "np-seg" });
     for (const [value, label] of options) {
       const button = seg.createEl("button", { text: label });
       button.toggleClass("is-active", value === current);
@@ -561,7 +561,7 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
     }
   }
   iconButton(parent, icon, label, onClick, disabled = false) {
-    const btn = parent.createEl("button", { cls: "cop-icon-btn", attr: { "aria-label": label, title: label } });
+    const btn = parent.createEl("button", { cls: "np-icon-btn", attr: { "aria-label": label, title: label } });
     (0, import_obsidian.setIcon)(btn, icon);
     if (disabled) btn.disabled = true;
     else btn.addEventListener("click", onClick);
@@ -577,23 +577,23 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
       this.renderRules();
     };
     if (rules.length === 0) {
-      const empty = el.createDiv({ cls: "cop-empty" });
-      (0, import_obsidian.setIcon)(empty.createDiv({ cls: "cop-empty-icon" }), "layout-dashboard");
+      const empty = el.createDiv({ cls: "np-empty" });
+      (0, import_obsidian.setIcon)(empty.createDiv({ cls: "np-empty-icon" }), "layout-dashboard");
       empty.createDiv({ text: "Aucune r\xE8gle pour le moment." });
       empty.createEl("small", { text: "Ex. : #youtube et platform : shorts ouvrent la base Youtube." });
     }
     const baseFiles = this.app.vault.getFiles().filter((f) => f.extension === "base").sort((a, b) => a.path.localeCompare(b.path));
     rules.forEach((rule, index) => {
       var _a;
-      const card = el.createDiv({ cls: "cop-card" });
-      const head = card.createDiv({ cls: "cop-card-head" });
-      head.createSpan({ cls: "cop-badge", text: String(index + 1) });
+      const card = el.createDiv({ cls: "np-card" });
+      const head = card.createDiv({ cls: "np-card-head" });
+      head.createSpan({ cls: "np-badge", text: String(index + 1) });
       const baseName = rule.basePath ? ((_a = rule.basePath.split("/").pop()) != null ? _a : "").replace(/\.base$/, "") : "";
       head.createSpan({
-        cls: "cop-card-title",
+        cls: "np-card-title",
         text: baseName ? rule.view ? `${baseName} \u203A ${rule.view}` : baseName : "Nouvelle r\xE8gle"
       });
-      const actions = head.createDiv({ cls: "cop-card-actions" });
+      const actions = head.createDiv({ cls: "np-card-actions" });
       this.iconButton(actions, "arrow-up", "Monter", () => {
         [rules[index - 1], rules[index]] = [rules[index], rules[index - 1]];
         rerender();
@@ -607,18 +607,18 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
         rerender();
       });
       const criterionRow = (label, values, prefix, focusId, getItems, add2, remove, placeholder) => {
-        const row = card.createDiv({ cls: "cop-tags" });
-        row.createSpan({ cls: "cop-field-label", text: label });
+        const row = card.createDiv({ cls: "np-tags" });
+        row.createSpan({ cls: "np-field-label", text: label });
         for (const value of values) {
-          const chip = row.createEl("button", { cls: "cop-chip", attr: { "aria-label": `Retirer ${value}` } });
+          const chip = row.createEl("button", { cls: "np-chip", attr: { "aria-label": `Retirer ${value}` } });
           chip.createSpan({ text: `${prefix}${value}` });
-          (0, import_obsidian.setIcon)(chip.createSpan({ cls: "cop-chip-x" }), "x");
+          (0, import_obsidian.setIcon)(chip.createSpan({ cls: "np-chip-x" }), "x");
           chip.addEventListener("click", () => {
             remove(value);
             rerender();
           });
         }
-        const input = row.createEl("input", { type: "text", cls: "cop-tag-input", placeholder });
+        const input = row.createEl("input", { type: "text", cls: "np-tag-input", placeholder });
         new ListSuggest(this.app, input, () => getItems().filter((i) => !values.includes(i)), add2, prefix);
         input.addEventListener("keydown", (e) => {
           if (e.key === "Enter") add2(input.value);
@@ -670,11 +670,11 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
           rerender();
         });
       });
-      const newProp = card.createDiv({ cls: "cop-tags" });
-      newProp.createSpan({ cls: "cop-field-label", text: "+" });
+      const newProp = card.createDiv({ cls: "np-tags" });
+      newProp.createSpan({ cls: "np-field-label", text: "+" });
       const keyInput = newProp.createEl("input", {
         type: "text",
-        cls: "cop-tag-input",
+        cls: "np-tag-input",
         placeholder: "Ajouter une m\xE9tadonn\xE9e (ex. platform)\u2026"
       });
       const addKey = (raw) => {
@@ -700,8 +700,8 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
         if (e.key === "Enter") addKey(keyInput.value);
       });
       if (rule.props.length + (rule.tags.length ? 1 : 0) > 1) {
-        const matchRow = card.createDiv({ cls: "cop-match" });
-        matchRow.createSpan({ cls: "cop-field-label", text: "La note doit remplir" });
+        const matchRow = card.createDiv({ cls: "np-match" });
+        matchRow.createSpan({ cls: "np-field-label", text: "La note doit remplir" });
         this.segmented(
           matchRow,
           [
@@ -715,9 +715,9 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
           }
         );
       }
-      const pick = card.createDiv({ cls: "cop-pick" });
-      const baseWrap = pick.createDiv({ cls: "cop-pick-item" });
-      baseWrap.createSpan({ cls: "cop-field-label", text: "Base" });
+      const pick = card.createDiv({ cls: "np-pick" });
+      const baseWrap = pick.createDiv({ cls: "np-pick-item" });
+      baseWrap.createSpan({ cls: "np-field-label", text: "Base" });
       const baseSelect = baseWrap.createEl("select", { cls: "dropdown" });
       baseSelect.createEl("option", { value: "", text: "Choisir une base\u2026" });
       for (const f of baseFiles) baseSelect.createEl("option", { value: f.path, text: f.path });
@@ -725,8 +725,8 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
         baseSelect.createEl("option", { value: rule.basePath, text: `${rule.basePath} (introuvable)` });
       }
       baseSelect.value = rule.basePath;
-      const viewWrap = pick.createDiv({ cls: "cop-pick-item" });
-      viewWrap.createSpan({ cls: "cop-field-label", text: "Vue" });
+      const viewWrap = pick.createDiv({ cls: "np-pick-item" });
+      viewWrap.createSpan({ cls: "np-field-label", text: "Vue" });
       const viewSelect = viewWrap.createEl("select", { cls: "dropdown" });
       viewSelect.createEl("option", { value: "", text: "Vue par d\xE9faut" });
       viewSelect.disabled = !rule.basePath;
@@ -757,14 +757,14 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
         }
       });
       if (overlaps.size) {
-        const warn = card.createDiv({ cls: "cop-warning" });
+        const warn = card.createDiv({ cls: "np-warning" });
         (0, import_obsidian.setIcon)(warn.createSpan(), "triangle-alert");
         warn.createSpan({
           text: `Partage ${[...new Set(shared)].join(", ")} avec la r\xE8gle ${[...overlaps].join(", ")} : un choix sera propos\xE9.`
         });
       }
     });
-    const add = el.createEl("button", { cls: "cop-add mod-cta" });
+    const add = el.createEl("button", { cls: "np-add mod-cta" });
     (0, import_obsidian.setIcon)(add.createSpan(), "plus");
     add.createSpan({ text: "Ajouter une r\xE8gle" });
     add.addEventListener("click", () => {

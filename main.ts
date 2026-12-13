@@ -161,7 +161,7 @@ function sanitizeRules(value: unknown): BaseRule[] {
 		}));
 }
 
-export default class CopyNoteLinkPlugin extends Plugin {
+export default class NotePastePlugin extends Plugin {
 	settings: PluginSettings = { ...DEFAULT_SETTINGS };
 	private readonly headerActions = new WeakMap<MarkdownView, HeaderActions>();
 
@@ -188,7 +188,7 @@ export default class CopyNoteLinkPlugin extends Plugin {
 			this.settings.showDuplicateButton = DEFAULT_SETTINGS.showDuplicateButton;
 		}
 
-		this.addSettingTab(new CopyNoteLinkSettingTab(this.app, this));
+		this.addSettingTab(new NotePasteSettingTab(this.app, this));
 		this.addCommand({
 			id: 'copy-document-link',
 			name: 'Copier le lien du document actif',
@@ -549,26 +549,26 @@ class ListSuggest extends AbstractInputSuggest<string> {
 	}
 }
 
-class CopyNoteLinkSettingTab extends PluginSettingTab {
+class NotePasteSettingTab extends PluginSettingTab {
 	private savedEl: HTMLElement | null = null;
 	private savedTimer: number | undefined;
 	private rulesEl: HTMLElement | null = null;
 	private focusId: string | null = null;
 
-	constructor(app: App, private readonly plugin: CopyNoteLinkPlugin) {
+	constructor(app: App, private readonly plugin: NotePastePlugin) {
 		super(app, plugin);
 	}
 
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
-		containerEl.addClass('cop-settings');
+		containerEl.addClass('np-settings');
 
-		const hero = containerEl.createDiv({ cls: 'cop-hero' });
-		setIcon(hero.createDiv({ cls: 'cop-hero-icon' }), 'clipboard-paste');
-		const heroText = hero.createDiv({ cls: 'cop-hero-text' });
-		heroText.createDiv({ cls: 'cop-hero-title', text: 'NotePaste' });
-		this.savedEl = hero.createDiv({ cls: 'cop-saved' });
+		const hero = containerEl.createDiv({ cls: 'np-hero' });
+		setIcon(hero.createDiv({ cls: 'np-hero-icon' }), 'clipboard-paste');
+		const heroText = hero.createDiv({ cls: 'np-hero-text' });
+		heroText.createDiv({ cls: 'np-hero-title', text: 'NotePaste' });
+		this.savedEl = hero.createDiv({ cls: 'np-saved' });
 		setIcon(this.savedEl.createSpan(), 'check');
 		this.savedEl.createSpan({ text: 'Enregistré' });
 
@@ -621,8 +621,8 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 				void this.save();
 			},
 		);
-		containerEl.createDiv({ cls: 'cop-subtitle', text: 'Règles' });
-		this.rulesEl = containerEl.createDiv({ cls: 'cop-rules' });
+		containerEl.createDiv({ cls: 'np-subtitle', text: 'Règles' });
+		this.rulesEl = containerEl.createDiv({ cls: 'np-rules' });
 		this.renderRules();
 	}
 
@@ -635,19 +635,19 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 	}
 
 	private section(parent: HTMLElement, icon: string, title: string, desc: string): HTMLElement {
-		const el = parent.createDiv({ cls: 'cop-section' });
-		const head = el.createDiv({ cls: 'cop-section-head' });
-		setIcon(head.createSpan({ cls: 'cop-section-icon' }), icon);
+		const el = parent.createDiv({ cls: 'np-section' });
+		const head = el.createDiv({ cls: 'np-section-head' });
+		setIcon(head.createSpan({ cls: 'np-section-icon' }), icon);
 		head.createSpan({ text: title });
-		el.createDiv({ cls: 'cop-section-desc', text: desc });
-		return parent.createDiv({ cls: 'cop-group' });
+		el.createDiv({ cls: 'np-section-desc', text: desc });
+		return parent.createDiv({ cls: 'np-group' });
 	}
 
 	private row(parent: HTMLElement, icon: string, label: string): HTMLElement {
-		const row = parent.createDiv({ cls: 'cop-row' });
+		const row = parent.createDiv({ cls: 'np-row' });
 		void icon;
-		row.createDiv({ cls: 'cop-row-label', text: label });
-		return row.createDiv({ cls: 'cop-row-control' });
+		row.createDiv({ cls: 'np-row-label', text: label });
+		return row.createDiv({ cls: 'np-row-control' });
 	}
 
 	private toggleRow(
@@ -670,7 +670,7 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 	}
 
 	private segmented<T>(parent: HTMLElement, options: [T, string][], current: T, onPick: (value: T) => void): void {
-		const seg = parent.createDiv({ cls: 'cop-seg' });
+		const seg = parent.createDiv({ cls: 'np-seg' });
 		for (const [value, label] of options) {
 			const button = seg.createEl('button', { text: label });
 			button.toggleClass('is-active', value === current);
@@ -683,7 +683,7 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 	}
 
 	private iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void, disabled = false): void {
-		const btn = parent.createEl('button', { cls: 'cop-icon-btn', attr: { 'aria-label': label, title: label } });
+		const btn = parent.createEl('button', { cls: 'np-icon-btn', attr: { 'aria-label': label, title: label } });
 		setIcon(btn, icon);
 		if (disabled) btn.disabled = true;
 		else btn.addEventListener('click', onClick);
@@ -702,8 +702,8 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 		};
 
 		if (rules.length === 0) {
-			const empty = el.createDiv({ cls: 'cop-empty' });
-			setIcon(empty.createDiv({ cls: 'cop-empty-icon' }), 'layout-dashboard');
+			const empty = el.createDiv({ cls: 'np-empty' });
+			setIcon(empty.createDiv({ cls: 'np-empty-icon' }), 'layout-dashboard');
 			empty.createDiv({ text: 'Aucune règle pour le moment.' });
 			empty.createEl('small', { text: 'Ex. : #youtube et platform : shorts ouvrent la base Youtube.' });
 		}
@@ -714,16 +714,16 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 			.sort((a, b) => a.path.localeCompare(b.path));
 
 		rules.forEach((rule, index) => {
-			const card = el.createDiv({ cls: 'cop-card' });
+			const card = el.createDiv({ cls: 'np-card' });
 
-			const head = card.createDiv({ cls: 'cop-card-head' });
-			head.createSpan({ cls: 'cop-badge', text: String(index + 1) });
+			const head = card.createDiv({ cls: 'np-card-head' });
+			head.createSpan({ cls: 'np-badge', text: String(index + 1) });
 			const baseName = rule.basePath ? (rule.basePath.split('/').pop() ?? '').replace(/\.base$/, '') : '';
 			head.createSpan({
-				cls: 'cop-card-title',
+				cls: 'np-card-title',
 				text: baseName ? (rule.view ? `${baseName} › ${rule.view}` : baseName) : 'Nouvelle règle',
 			});
-			const actions = head.createDiv({ cls: 'cop-card-actions' });
+			const actions = head.createDiv({ cls: 'np-card-actions' });
 			this.iconButton(actions, 'arrow-up', 'Monter', () => {
 				[rules[index - 1], rules[index]] = [rules[index], rules[index - 1]];
 				rerender();
@@ -748,18 +748,18 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 				remove: (value: string) => void,
 				placeholder: string,
 			): HTMLElement => {
-				const row = card.createDiv({ cls: 'cop-tags' });
-				row.createSpan({ cls: 'cop-field-label', text: label });
+				const row = card.createDiv({ cls: 'np-tags' });
+				row.createSpan({ cls: 'np-field-label', text: label });
 				for (const value of values) {
-					const chip = row.createEl('button', { cls: 'cop-chip', attr: { 'aria-label': `Retirer ${value}` } });
+					const chip = row.createEl('button', { cls: 'np-chip', attr: { 'aria-label': `Retirer ${value}` } });
 					chip.createSpan({ text: `${prefix}${value}` });
-					setIcon(chip.createSpan({ cls: 'cop-chip-x' }), 'x');
+					setIcon(chip.createSpan({ cls: 'np-chip-x' }), 'x');
 					chip.addEventListener('click', () => {
 						remove(value);
 						rerender();
 					});
 				}
-				const input = row.createEl('input', { type: 'text', cls: 'cop-tag-input', placeholder });
+				const input = row.createEl('input', { type: 'text', cls: 'np-tag-input', placeholder });
 				new ListSuggest(this.app, input, () => getItems().filter((i) => !values.includes(i)), add, prefix);
 				input.addEventListener('keydown', (e) => {
 					if (e.key === 'Enter') add(input.value);
@@ -814,11 +814,11 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 				});
 			});
 
-			const newProp = card.createDiv({ cls: 'cop-tags' });
-			newProp.createSpan({ cls: 'cop-field-label', text: '+' });
+			const newProp = card.createDiv({ cls: 'np-tags' });
+			newProp.createSpan({ cls: 'np-field-label', text: '+' });
 			const keyInput = newProp.createEl('input', {
 				type: 'text',
-				cls: 'cop-tag-input',
+				cls: 'np-tag-input',
 				placeholder: 'Ajouter une métadonnée (ex. platform)…',
 			});
 			const addKey = (raw: string): void => {
@@ -844,8 +844,8 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 			});
 
 			if (rule.props.length + (rule.tags.length ? 1 : 0) > 1) {
-				const matchRow = card.createDiv({ cls: 'cop-match' });
-				matchRow.createSpan({ cls: 'cop-field-label', text: 'La note doit remplir' });
+				const matchRow = card.createDiv({ cls: 'np-match' });
+				matchRow.createSpan({ cls: 'np-field-label', text: 'La note doit remplir' });
 				this.segmented<MatchMode>(
 					matchRow,
 					[
@@ -860,10 +860,10 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 				);
 			}
 
-			const pick = card.createDiv({ cls: 'cop-pick' });
+			const pick = card.createDiv({ cls: 'np-pick' });
 
-			const baseWrap = pick.createDiv({ cls: 'cop-pick-item' });
-			baseWrap.createSpan({ cls: 'cop-field-label', text: 'Base' });
+			const baseWrap = pick.createDiv({ cls: 'np-pick-item' });
+			baseWrap.createSpan({ cls: 'np-field-label', text: 'Base' });
 			const baseSelect = baseWrap.createEl('select', { cls: 'dropdown' });
 			baseSelect.createEl('option', { value: '', text: 'Choisir une base…' });
 			for (const f of baseFiles) baseSelect.createEl('option', { value: f.path, text: f.path });
@@ -872,8 +872,8 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 			}
 			baseSelect.value = rule.basePath;
 
-			const viewWrap = pick.createDiv({ cls: 'cop-pick-item' });
-			viewWrap.createSpan({ cls: 'cop-field-label', text: 'Vue' });
+			const viewWrap = pick.createDiv({ cls: 'np-pick-item' });
+			viewWrap.createSpan({ cls: 'np-field-label', text: 'Vue' });
 			const viewSelect = viewWrap.createEl('select', { cls: 'dropdown' });
 			viewSelect.createEl('option', { value: '', text: 'Vue par défaut' });
 			viewSelect.disabled = !rule.basePath;
@@ -906,7 +906,7 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 				}
 			});
 			if (overlaps.size) {
-				const warn = card.createDiv({ cls: 'cop-warning' });
+				const warn = card.createDiv({ cls: 'np-warning' });
 				setIcon(warn.createSpan(), 'triangle-alert');
 				warn.createSpan({
 					text: `Partage ${[...new Set(shared)].join(', ')} avec la règle ${[...overlaps].join(', ')} : un choix sera proposé.`,
@@ -914,7 +914,7 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 			}
 		});
 
-		const add = el.createEl('button', { cls: 'cop-add mod-cta' });
+		const add = el.createEl('button', { cls: 'np-add mod-cta' });
 		setIcon(add.createSpan(), 'plus');
 		add.createSpan({ text: 'Ajouter une règle' });
 		add.addEventListener('click', () => {
