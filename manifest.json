@@ -1,9 +1,9 @@
 {
 	"id": "copy-note-link",
 	"name": "CopyObsidianPaste",
-	"version": "0.3.5",
+	"version": "0.4.0",
 	"minAppVersion": "1.5.12",
-	"description": "Copie le lien ou le texte, et duplique la note active depuis la barre d’en-tête, sur ordinateur et mobile.",
+	"description": "Copy a note link or text, duplicate the note, and open the Base that matches its tags and properties.",
 	"author": "Didier",
 	"isDesktopOnly": false
 }

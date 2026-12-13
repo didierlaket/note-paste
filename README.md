@@ -2,6 +2,8 @@
 
 An Obsidian plugin that adds link, duplicate, and copy-text actions to the header of every Markdown note. Each button can be shown or hidden independently in the plugin settings.
 
+The interface is in French.
+
 ## Features
 
 - Copy an Obsidian URL (`obsidian://open?...`).
@@ -12,20 +14,21 @@ An Obsidian plugin that adds link, duplicate, and copy-text actions to the heade
 - Enable or disable **Copier le lien**, **Dupliquer la note**, and **Copier le texte** independently in the plugin settings. All three actions are enabled by default.
 - Use the **Copier le lien du document actif** command from the command palette and assign it a keyboard shortcut in **Settings → Hotkeys**.
 - Use **Dupliquer la note active** from the command palette and assign it a keyboard shortcut if desired.
-- Open the right Base for a note from its tags (see below).
+- Open the right Base for a note from its tags and properties (see below).
 - Works on desktop and mobile. The plugin does not send note names or contents to an external service.
 
-## Open a Base from the note's tags
+## Open a Base from the note's metadata
 
-Define rules in **Settings → CopyObsidianPaste → Règles tag → base**:
+Define rules in the plugin settings, under **Bases selon les métadonnées**:
 
-- Each rule has one or more tags (one matching tag is enough), a `.base` file, and a view: the default view or one of the views listed in the Base file.
-- A parent tag also matches its sub-tags (`youtube` matches `youtube/idées`).
-- Tags are read from the frontmatter and from `#tags` in the note.
-- If several rules match the note, a picker lets you choose. If none match, a notice is shown. Overlapping rules are flagged with a warning in the settings.
-- Rules are reordered with ↑ / ↓ buttons, which work well on touch screens.
-- The action is available as a header button (the "⋯" menu on mobile), in the note's file menu, and as the command **Ouvrir la base associée aux tags de la note**, which can be added to the mobile toolbar.
+- A rule matches on tags and on any frontmatter property (for example `platform` or `status`), then opens a `.base` file on its default view or on a chosen view.
+- Each tag or property criterion accepts several values; one of them is enough. A property with no value matches any note that has it.
+- When a rule has several criteria, choose whether the note must match all of them or at least one.
+- A parent tag also matches its sub-tags (`youtube` matches `youtube/idées`). Tags are read from the frontmatter and from `#tags` in the note.
+- If several rules match, a picker lets you choose. If none match, a notice is shown. Overlapping rules are flagged in the settings.
+- The action is available as a header button (the "⋯" menu on mobile), in the note's file menu, and as the command **Ouvrir la base associée à la note**.
 - The view is selected by opening `file.base#View name`. If Obsidian ignores the view part, the Base opens on its default view.
+- Opening a Base requires the Bases core plugin, available in recent Obsidian versions.
 
 The duplicate contains the note's Markdown text. Links and embedded attachments are kept as written and continue to reference their existing targets.
 

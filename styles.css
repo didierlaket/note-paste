@@ -24,7 +24,7 @@
 .cop-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--background-modifier-hover); }
 .cop-seg button { height: 24px; padding: 0 10px; border-radius: 6px; background: transparent; box-shadow: none; color: var(--text-muted); font-size: var(--font-ui-smaller); }
 .cop-seg button.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
-.cop-field-label { flex: none; min-width: 30px; font-size: var(--font-ui-smaller); font-weight: 600; color: var(--text-muted); }
+.cop-field-label { flex: none; min-width: 56px; font-size: var(--font-ui-smaller); font-weight: 600; color: var(--text-muted); }
 
 .cop-card { margin: 0 0 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--background-modifier-border); background: var(--background-secondary); display: flex; flex-direction: column; gap: 12px; font-size: var(--font-ui-small); }
 .cop-card-head { display: flex; align-items: center; gap: 10px; }
@@ -53,3 +53,4 @@
 .cop-empty-icon svg { width: 22px; height: 22px; }
 .cop-add { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 34px; margin-top: 4px; font-size: var(--font-ui-small); }
 .cop-add svg { width: 14px; height: 14px; }
+.cop-match { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

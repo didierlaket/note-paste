@@ -5,7 +5,6 @@ import {
 	Notice,
 	Plugin,
 	PluginSettingTab,
-	Setting,
 	SuggestModal,
 	TFile,
 	getAllTags,
@@ -15,15 +14,24 @@ import {
 
 type LinkType = 'obsidian-url' | 'vault-path' | 'absolute-path';
 
-interface TagRule {
+type MatchMode = 'all' | 'any';
+
+interface PropCriterion {
+	key: string;
+	values: string[]; // vide = la propriété est présente, quelle que soit sa valeur
+}
+
+interface BaseRule {
 	id: string;
 	tags: string[]; // un seul tag suffit (OU), sans le #
+	props: PropCriterion[];
+	match: MatchMode; // entre les critères ; dans un critère, une seule valeur suffit
 	basePath: string;
 	view: string; // '' = vue par défaut
 }
 
 interface PluginSettings {
-	rules: TagRule[];
+	rules: BaseRule[];
 	showBaseButton: boolean;
 	baseInNewTab: boolean;
 	linkType: LinkType;
@@ -57,33 +65,97 @@ function normalizeTag(tag: string): string {
 	return tag.trim().replace(/^#+/, '').toLowerCase();
 }
 
-function newRule(): TagRule {
-	return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, tags: [], basePath: '', view: '' };
+function newRule(): BaseRule {
+	return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, tags: [], props: [], match: 'all', basePath: '', view: '' };
 }
 
 function tagMatches(noteTag: string, ruleTag: string): boolean {
 	return noteTag === ruleTag || noteTag.startsWith(`${ruleTag}/`);
 }
 
-function rulesOverlap(a: TagRule, b: TagRule): string[] {
+function normalizeValue(value: string): string {
+	// « [[Page|alias]] » et « Page » désignent la même valeur.
+	return value.trim().replace(/^\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/, '$1').toLowerCase();
+}
+
+function toValues(raw: unknown): string[] {
+	if (Array.isArray(raw)) return raw.flatMap(toValues);
+	if (typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean') {
+		const value = normalizeValue(String(raw));
+		return value ? [value] : [];
+	}
+	return [];
+}
+
+function findKey(frontmatter: Record<string, unknown>, key: string): string | undefined {
+	return Object.keys(frontmatter).find((k) => k.toLowerCase() === key.toLowerCase());
+}
+
+function ruleMatches(rule: BaseRule, noteTags: string[], frontmatter: Record<string, unknown>): boolean {
+	const checks: boolean[] = [];
+	if (rule.tags.length) {
+		checks.push(rule.tags.some((rt) => noteTags.some((nt) => tagMatches(nt, rt))));
+	}
+	for (const criterion of rule.props) {
+		const key = findKey(frontmatter, criterion.key);
+		const noteValues = key === undefined ? [] : toValues(frontmatter[key]);
+		checks.push(
+			key !== undefined &&
+				(criterion.values.length === 0 || criterion.values.some((v) => noteValues.includes(normalizeValue(v)))),
+		);
+	}
+	if (checks.length === 0) return false;
+	return rule.match === 'all' ? checks.every(Boolean) : checks.some(Boolean);
+}
+
+function rulesOverlap(a: BaseRule, b: BaseRule): string[] {
 	const shared: string[] = [];
 	for (const ta of a.tags) {
 		for (const tb of b.tags) {
-			if (tagMatches(ta, tb) || tagMatches(tb, ta)) shared.push(ta.length <= tb.length ? ta : tb);
+			if (tagMatches(ta, tb) || tagMatches(tb, ta)) shared.push(`#${ta.length <= tb.length ? ta : tb}`);
 		}
+	}
+	for (const pa of a.props) {
+		const pb = b.props.find((p) => p.key.toLowerCase() === pa.key.toLowerCase());
+		if (!pb) continue;
+		const other = pb.values.map(normalizeValue);
+		const common = pa.values.filter((v) => other.includes(normalizeValue(v)));
+		if (pa.values.length === 0 || other.length === 0) shared.push(pa.key);
+		else if (common.length) shared.push(...common.map((v) => `${pa.key} : ${v}`));
+		// Deux règles strictes qui exigent des valeurs différentes ne se marchent pas dessus.
+		else if (a.match === 'all' && b.match === 'all') return [];
 	}
 	return [...new Set(shared)];
 }
 
-function sanitizeRules(value: unknown): TagRule[] {
+function describeCriteria(rule: BaseRule): string {
+	const parts: string[] = [];
+	if (rule.tags.length) parts.push(rule.tags.map((t) => `#${t}`).join(' ou '));
+	for (const p of rule.props) parts.push(p.values.length ? `${p.key} : ${p.values.join(' ou ')}` : p.key);
+	return parts.join(rule.match === 'all' ? ' et ' : ' ou ');
+}
+
+function sanitizeRules(value: unknown): BaseRule[] {
 	if (!Array.isArray(value)) return [];
 	return value
-		.filter((r): r is Partial<TagRule> => typeof r === 'object' && r !== null)
+		.filter((r): r is Partial<BaseRule> => typeof r === 'object' && r !== null)
 		.map((r) => ({
 			id: typeof r.id === 'string' ? r.id : newRule().id,
 			tags: Array.isArray(r.tags)
 				? r.tags.filter((t): t is string => typeof t === 'string').map(normalizeTag).filter(Boolean)
 				: [],
+			props: Array.isArray(r.props)
+				? (r.props as unknown[])
+						.filter(
+							(p): p is PropCriterion =>
+								typeof p === 'object' &&
+								p !== null &&
+								typeof (p as PropCriterion).key === 'string' &&
+								Array.isArray((p as PropCriterion).values),
+						)
+						.map((p) => ({ key: p.key, values: p.values.filter((v) => typeof v === 'string') }))
+				: [],
+			match: r.match === 'any' ? ('any' as const) : ('all' as const),
 			basePath: typeof r.basePath === 'string' ? r.basePath : '',
 			view: typeof r.view === 'string' ? r.view : '',
 		}));
@@ -134,7 +206,7 @@ export default class CopyNoteLinkPlugin extends Plugin {
 
 		this.addCommand({
 			id: 'open-base-for-note-tags',
-			name: 'Ouvrir la base associée aux tags de la note',
+			name: 'Ouvrir la base associée à la note',
 			callback: () => {
 				void this.openBaseForNote(this.app.workspace.getActiveFile());
 			},
@@ -144,7 +216,7 @@ export default class CopyNoteLinkPlugin extends Plugin {
 				if (!(file instanceof TFile) || file.extension !== 'md') return;
 				menu.addItem((item) =>
 					item
-						.setTitle('Ouvrir la base associée aux tags')
+						.setTitle('Ouvrir la base associée à la note')
 						.setIcon('layout-dashboard')
 						.onClick(() => {
 							void this.openBaseForNote(file);
@@ -179,7 +251,7 @@ export default class CopyNoteLinkPlugin extends Plugin {
 		}
 
 		if (this.settings.showBaseButton && !actions.base) {
-			actions.base = this.addHeaderAction(view, 'layout-dashboard', 'Ouvrir la base associée aux tags', () => {
+			actions.base = this.addHeaderAction(view, 'layout-dashboard', 'Ouvrir la base associée à la note', () => {
 				void this.openBaseForNote(view.file);
 			});
 		} else if (!this.settings.showBaseButton && actions.base) {
@@ -246,13 +318,10 @@ export default class CopyNoteLinkPlugin extends Plugin {
 		return [...new Set((getAllTags(cache) ?? []).map(normalizeTag))];
 	}
 
-	getMatchingRules(file: TFile): TagRule[] {
+	getMatchingRules(file: TFile): BaseRule[] {
 		const noteTags = this.getNoteTags(file);
-		return this.settings.rules.filter(
-			(rule) =>
-				rule.basePath &&
-				rule.tags.some((rt) => noteTags.some((nt) => tagMatches(nt, rt))),
-		);
+		const frontmatter: Record<string, unknown> = this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+		return this.settings.rules.filter((rule) => rule.basePath && ruleMatches(rule, noteTags, frontmatter));
 	}
 
 	private async openBaseForNote(file: TFile | null): Promise<void> {
@@ -263,7 +332,7 @@ export default class CopyNoteLinkPlugin extends Plugin {
 
 		const matches = this.getMatchingRules(file);
 		if (matches.length === 0) {
-			new Notice('Aucune règle ne correspond aux tags de cette note.');
+			new Notice('Aucune règle ne correspond à cette note.');
 			return;
 		}
 
@@ -277,7 +346,7 @@ export default class CopyNoteLinkPlugin extends Plugin {
 		}).open();
 	}
 
-	async openRule(rule: TagRule): Promise<void> {
+	async openRule(rule: BaseRule): Promise<void> {
 		const base = this.app.vault.getAbstractFileByPath(rule.basePath);
 		if (!(base instanceof TFile)) {
 			new Notice(`Base introuvable : ${rule.basePath}`);
@@ -424,57 +493,58 @@ export default class CopyNoteLinkPlugin extends Plugin {
 	}
 }
 
-class RulePickerModal extends SuggestModal<TagRule> {
+class RulePickerModal extends SuggestModal<BaseRule> {
 	constructor(
 		app: App,
-		private readonly rules: TagRule[],
-		private readonly onChoose: (rule: TagRule) => void,
+		private readonly rules: BaseRule[],
+		private readonly onChoose: (rule: BaseRule) => void,
 	) {
 		super(app);
 		this.setPlaceholder('Plusieurs règles correspondent : choisissez une base');
 	}
 
-	getSuggestions(query: string): TagRule[] {
+	getSuggestions(query: string): BaseRule[] {
 		const q = query.toLowerCase();
-		return this.rules.filter((r) => `${r.basePath} ${r.view} ${r.tags.join(' ')}`.toLowerCase().includes(q));
+		return this.rules.filter((r) => `${r.basePath} ${r.view} ${describeCriteria(r)}`.toLowerCase().includes(q));
 	}
 
-	renderSuggestion(rule: TagRule, el: HTMLElement): void {
+	renderSuggestion(rule: BaseRule, el: HTMLElement): void {
 		const name = rule.basePath.split('/').pop()?.replace(/\.base$/, '') ?? rule.basePath;
 		el.createDiv({ text: rule.view ? `${name} › ${rule.view}` : name });
-		el.createEl('small', { text: rule.tags.map((t) => `#${t}`).join(', ') });
+		el.createEl('small', { text: describeCriteria(rule) });
 	}
 
-	onChooseSuggestion(rule: TagRule): void {
+	onChooseSuggestion(rule: BaseRule): void {
 		this.onChoose(rule);
 	}
 }
 
-class TagSuggest extends AbstractInputSuggest<string> {
+class ListSuggest extends AbstractInputSuggest<string> {
 	constructor(
 		app: App,
 		private readonly inputEl: HTMLInputElement,
-		private readonly onPick: (tag: string) => void,
+		private readonly getItems: () => string[],
+		private readonly onPick: (value: string) => void,
+		private readonly prefix = '',
 	) {
 		super(app, inputEl);
 	}
 
 	getSuggestions(query: string): string[] {
-		const q = normalizeTag(query);
-		return Object.keys((this.app.metadataCache as unknown as { getTags?: () => Record<string, number> }).getTags?.() ?? {})
-			.map(normalizeTag)
-			.filter((t) => t.includes(q))
-			.sort()
+		const q = query.trim().replace(/^#+/, '').toLowerCase();
+		return this.getItems()
+			.filter((item) => item.toLowerCase().includes(q))
+			.sort((a, b) => a.localeCompare(b))
 			.slice(0, 50);
 	}
 
-	renderSuggestion(tag: string, el: HTMLElement): void {
-		el.setText(`#${tag}`);
+	renderSuggestion(value: string, el: HTMLElement): void {
+		el.setText(`${this.prefix}${value}`);
 	}
 
-	selectSuggestion(tag: string): void {
+	selectSuggestion(value: string): void {
 		this.inputEl.value = '';
-		this.onPick(tag);
+		this.onPick(value);
 		this.close();
 	}
 }
@@ -483,7 +553,7 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 	private savedEl: HTMLElement | null = null;
 	private savedTimer: number | undefined;
 	private rulesEl: HTMLElement | null = null;
-	private focusRuleId: string | null = null;
+	private focusId: string | null = null;
 
 	constructor(app: App, private readonly plugin: CopyNoteLinkPlugin) {
 		super(app, plugin);
@@ -535,26 +605,23 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 		const basesGroup = this.section(
 			containerEl,
 			'tags',
-			'Bases selon les tags',
-			'Le bouton « Ouvrir la base » choisit la base d’après les tags de la note.',
+			'Bases selon les métadonnées',
+			'Le bouton « Ouvrir la base » choisit la base d’après les tags et les propriétés de la note.',
 		);
 		const openControl = this.row(basesGroup, 'external-link', 'Ouvrir la base…');
-		const seg = openControl.createDiv({ cls: 'cop-seg' });
-		const segOptions: [boolean, string][] = [
-			[true, 'Dans un nouvel onglet'],
-			[false, 'Dans l’onglet actuel'],
-		];
-		for (const [value, label] of segOptions) {
-			const b = seg.createEl('button', { text: label });
-			b.toggleClass('is-active', this.plugin.settings.baseInNewTab === value);
-			b.addEventListener('click', () => {
+		this.segmented<boolean>(
+			openControl,
+			[
+				[true, 'Dans un nouvel onglet'],
+				[false, 'Dans l’onglet actuel'],
+			],
+			this.plugin.settings.baseInNewTab,
+			(value) => {
 				this.plugin.settings.baseInNewTab = value;
-				seg.querySelectorAll('button').forEach((el) => el.removeClass('is-active'));
-				b.addClass('is-active');
 				void this.save();
-			});
-		}
-		containerEl.createDiv({ cls: 'cop-subtitle', text: 'Règles (un seul tag suffit)' });
+			},
+		);
+		containerEl.createDiv({ cls: 'cop-subtitle', text: 'Règles' });
 		this.rulesEl = containerEl.createDiv({ cls: 'cop-rules' });
 		this.renderRules();
 	}
@@ -602,6 +669,19 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 		});
 	}
 
+	private segmented<T>(parent: HTMLElement, options: [T, string][], current: T, onPick: (value: T) => void): void {
+		const seg = parent.createDiv({ cls: 'cop-seg' });
+		for (const [value, label] of options) {
+			const button = seg.createEl('button', { text: label });
+			button.toggleClass('is-active', value === current);
+			button.addEventListener('click', () => {
+				seg.querySelectorAll('button').forEach((el) => el.removeClass('is-active'));
+				button.addClass('is-active');
+				onPick(value);
+			});
+		}
+	}
+
 	private iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void, disabled = false): void {
 		const btn = parent.createEl('button', { cls: 'cop-icon-btn', attr: { 'aria-label': label, title: label } });
 		setIcon(btn, icon);
@@ -615,8 +695,8 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 		el.empty();
 		const rules = this.plugin.settings.rules;
 
-		const rerender = (focusRuleId: string | null = null): void => {
-			this.focusRuleId = focusRuleId;
+		const rerender = (focusId: string | null = null): void => {
+			this.focusId = focusId;
 			void this.save();
 			this.renderRules();
 		};
@@ -625,7 +705,7 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 			const empty = el.createDiv({ cls: 'cop-empty' });
 			setIcon(empty.createDiv({ cls: 'cop-empty-icon' }), 'layout-dashboard');
 			empty.createDiv({ text: 'Aucune règle pour le moment.' });
-			empty.createEl('small', { text: 'Ex. : les notes #youtube ouvrent la base Youtube.' });
+			empty.createEl('small', { text: 'Ex. : #youtube et platform : shorts ouvrent la base Youtube.' });
 		}
 
 		const baseFiles = this.app.vault
@@ -657,36 +737,128 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 				rerender();
 			});
 
-			const tagsRow = card.createDiv({ cls: 'cop-tags' });
-			tagsRow.createSpan({ cls: 'cop-field-label', text: 'Tags' });
-			for (const tag of rule.tags) {
-				const chip = tagsRow.createEl('button', { cls: 'cop-chip', attr: { 'aria-label': `Retirer #${tag}` } });
-				chip.createSpan({ text: `#${tag}` });
-				setIcon(chip.createSpan({ cls: 'cop-chip-x' }), 'x');
-				chip.addEventListener('click', () => {
+			// Une ligne de critère : libellé, pastilles des valeurs, champ avec suggestions.
+			const criterionRow = (
+				label: string,
+				values: string[],
+				prefix: string,
+				focusId: string,
+				getItems: () => string[],
+				add: (raw: string) => void,
+				remove: (value: string) => void,
+				placeholder: string,
+			): HTMLElement => {
+				const row = card.createDiv({ cls: 'cop-tags' });
+				row.createSpan({ cls: 'cop-field-label', text: label });
+				for (const value of values) {
+					const chip = row.createEl('button', { cls: 'cop-chip', attr: { 'aria-label': `Retirer ${value}` } });
+					chip.createSpan({ text: `${prefix}${value}` });
+					setIcon(chip.createSpan({ cls: 'cop-chip-x' }), 'x');
+					chip.addEventListener('click', () => {
+						remove(value);
+						rerender();
+					});
+				}
+				const input = row.createEl('input', { type: 'text', cls: 'cop-tag-input', placeholder });
+				new ListSuggest(this.app, input, () => getItems().filter((i) => !values.includes(i)), add, prefix);
+				input.addEventListener('keydown', (e) => {
+					if (e.key === 'Enter') add(input.value);
+				});
+				input.addEventListener('blur', () => {
+					if (input.value.trim()) add(input.value);
+				});
+				if (this.focusId === focusId) window.setTimeout(() => input.focus(), 0);
+				return row;
+			};
+
+			criterionRow(
+				'Tags',
+				rule.tags,
+				'#',
+				`${rule.id}:tags`,
+				() => this.allTags(),
+				(raw) => {
+					const tag = normalizeTag(raw);
+					if (!tag || rule.tags.includes(tag)) return;
+					rule.tags.push(tag);
+					rerender(`${rule.id}:tags`);
+				},
+				(tag) => {
 					rule.tags = rule.tags.filter((t) => t !== tag);
+				},
+				rule.tags.length ? 'Ajouter…' : 'Choisir un tag…',
+			);
+
+			rule.props.forEach((criterion, p) => {
+				const focusId = `${rule.id}:prop:${criterion.key}`;
+				const row = criterionRow(
+					criterion.key,
+					criterion.values,
+					'',
+					focusId,
+					() => this.propertyValues(criterion.key),
+					(raw) => {
+						const value = raw.trim();
+						if (!value || criterion.values.some((v) => normalizeValue(v) === normalizeValue(value))) return;
+						criterion.values.push(value);
+						rerender(focusId);
+					},
+					(value) => {
+						criterion.values = criterion.values.filter((v) => v !== value);
+					},
+					criterion.values.length ? 'Ajouter…' : 'Toute valeur, ou choisir…',
+				);
+				this.iconButton(row, 'x', `Supprimer le critère ${criterion.key}`, () => {
+					rule.props.splice(p, 1);
 					rerender();
 				});
-			}
-			const addTag = (raw: string): void => {
-				const tag = normalizeTag(raw);
-				if (!tag || rule.tags.includes(tag)) return;
-				rule.tags.push(tag);
-				rerender(rule.id);
-			};
-			const input = tagsRow.createEl('input', {
+			});
+
+			const newProp = card.createDiv({ cls: 'cop-tags' });
+			newProp.createSpan({ cls: 'cop-field-label', text: '+' });
+			const keyInput = newProp.createEl('input', {
 				type: 'text',
 				cls: 'cop-tag-input',
-				placeholder: rule.tags.length ? 'Ajouter…' : 'Choisir un tag…',
+				placeholder: 'Ajouter une métadonnée (ex. platform)…',
 			});
-			new TagSuggest(this.app, input, addTag);
-			input.addEventListener('keydown', (e) => {
-				if (e.key === 'Enter') addTag(input.value);
+			const addKey = (raw: string): void => {
+				const key = raw.trim();
+				if (!key) return;
+				if (/^tags?$/i.test(key)) {
+					this.focusId = `${rule.id}:tags`;
+					this.renderRules();
+					return;
+				}
+				const existing = rule.props.find((c) => c.key.toLowerCase() === key.toLowerCase());
+				if (!existing) rule.props.push({ key, values: [] });
+				rerender(`${rule.id}:prop:${existing?.key ?? key}`);
+			};
+			new ListSuggest(
+				this.app,
+				keyInput,
+				() => this.propertyKeys().filter((k) => !rule.props.some((c) => c.key === k)),
+				addKey,
+			);
+			keyInput.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter') addKey(keyInput.value);
 			});
-			input.addEventListener('blur', () => {
-				if (input.value.trim()) addTag(input.value);
-			});
-			if (this.focusRuleId === rule.id) window.setTimeout(() => input.focus(), 0);
+
+			if (rule.props.length + (rule.tags.length ? 1 : 0) > 1) {
+				const matchRow = card.createDiv({ cls: 'cop-match' });
+				matchRow.createSpan({ cls: 'cop-field-label', text: 'La note doit remplir' });
+				this.segmented<MatchMode>(
+					matchRow,
+					[
+						['all', 'Tous les critères'],
+						['any', 'Au moins un'],
+					],
+					rule.match,
+					(value) => {
+						rule.match = value;
+						rerender();
+					},
+				);
+			}
 
 			const pick = card.createDiv({ cls: 'cop-pick' });
 
@@ -737,7 +909,7 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 				const warn = card.createDiv({ cls: 'cop-warning' });
 				setIcon(warn.createSpan(), 'triangle-alert');
 				warn.createSpan({
-					text: `Partage ${[...new Set(shared)].map((t) => `#${t}`).join(', ')} avec la règle ${[...overlaps].join(', ')} : un choix sera proposé.`,
+					text: `Partage ${[...new Set(shared)].join(', ')} avec la règle ${[...overlaps].join(', ')} : un choix sera proposé.`,
 				});
 			}
 		});
@@ -748,7 +920,43 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 		add.addEventListener('click', () => {
 			const rule = newRule();
 			rules.push(rule);
-			rerender(rule.id);
+			rerender(`${rule.id}:tags`);
 		});
+	}
+
+	private allTags(): string[] {
+		const cache = this.app.metadataCache as unknown as { getTags?: () => Record<string, number> };
+		return [...new Set(Object.keys(cache.getTags?.() ?? {}).map(normalizeTag))];
+	}
+
+	private frontmatters(): Record<string, unknown>[] {
+		return this.app.vault
+			.getMarkdownFiles()
+			.map((f) => this.app.metadataCache.getFileCache(f)?.frontmatter)
+			.filter((fm) => fm !== undefined);
+	}
+
+	private propertyKeys(): string[] {
+		const keys = new Map<string, string>();
+		for (const fm of this.frontmatters()) {
+			for (const key of Object.keys(fm)) {
+				if (!/^(tags?|position)$/i.test(key)) keys.set(key.toLowerCase(), key);
+			}
+		}
+		return [...keys.values()];
+	}
+
+	private propertyValues(property: string): string[] {
+		const values = new Map<string, string>();
+		for (const fm of this.frontmatters()) {
+			const key = findKey(fm, property);
+			if (key === undefined) continue;
+			for (const raw of [fm[key]].flat()) {
+				if (typeof raw !== 'string' && typeof raw !== 'number' && typeof raw !== 'boolean') continue;
+				const text = String(raw).trim();
+				if (text) values.set(normalizeValue(text), text);
+			}
+		}
+		return [...values.values()];
 	}
 }

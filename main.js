@@ -40,25 +40,73 @@ function normalizeTag(tag) {
   return tag.trim().replace(/^#+/, "").toLowerCase();
 }
 function newRule() {
-  return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, tags: [], basePath: "", view: "" };
+  return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, tags: [], props: [], match: "all", basePath: "", view: "" };
 }
 function tagMatches(noteTag, ruleTag) {
   return noteTag === ruleTag || noteTag.startsWith(`${ruleTag}/`);
+}
+function normalizeValue(value) {
+  return value.trim().replace(/^\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/, "$1").toLowerCase();
+}
+function toValues(raw) {
+  if (Array.isArray(raw)) return raw.flatMap(toValues);
+  if (typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean") {
+    const value = normalizeValue(String(raw));
+    return value ? [value] : [];
+  }
+  return [];
+}
+function findKey(frontmatter, key) {
+  return Object.keys(frontmatter).find((k) => k.toLowerCase() === key.toLowerCase());
+}
+function ruleMatches(rule, noteTags, frontmatter) {
+  const checks = [];
+  if (rule.tags.length) {
+    checks.push(rule.tags.some((rt) => noteTags.some((nt) => tagMatches(nt, rt))));
+  }
+  for (const criterion of rule.props) {
+    const key = findKey(frontmatter, criterion.key);
+    const noteValues = key === void 0 ? [] : toValues(frontmatter[key]);
+    checks.push(
+      key !== void 0 && (criterion.values.length === 0 || criterion.values.some((v) => noteValues.includes(normalizeValue(v))))
+    );
+  }
+  if (checks.length === 0) return false;
+  return rule.match === "all" ? checks.every(Boolean) : checks.some(Boolean);
 }
 function rulesOverlap(a, b) {
   const shared = [];
   for (const ta of a.tags) {
     for (const tb of b.tags) {
-      if (tagMatches(ta, tb) || tagMatches(tb, ta)) shared.push(ta.length <= tb.length ? ta : tb);
+      if (tagMatches(ta, tb) || tagMatches(tb, ta)) shared.push(`#${ta.length <= tb.length ? ta : tb}`);
     }
   }
+  for (const pa of a.props) {
+    const pb = b.props.find((p) => p.key.toLowerCase() === pa.key.toLowerCase());
+    if (!pb) continue;
+    const other = pb.values.map(normalizeValue);
+    const common = pa.values.filter((v) => other.includes(normalizeValue(v)));
+    if (pa.values.length === 0 || other.length === 0) shared.push(pa.key);
+    else if (common.length) shared.push(...common.map((v) => `${pa.key} : ${v}`));
+    else if (a.match === "all" && b.match === "all") return [];
+  }
   return [...new Set(shared)];
+}
+function describeCriteria(rule) {
+  const parts = [];
+  if (rule.tags.length) parts.push(rule.tags.map((t) => `#${t}`).join(" ou "));
+  for (const p of rule.props) parts.push(p.values.length ? `${p.key} : ${p.values.join(" ou ")}` : p.key);
+  return parts.join(rule.match === "all" ? " et " : " ou ");
 }
 function sanitizeRules(value) {
   if (!Array.isArray(value)) return [];
   return value.filter((r) => typeof r === "object" && r !== null).map((r) => ({
     id: typeof r.id === "string" ? r.id : newRule().id,
     tags: Array.isArray(r.tags) ? r.tags.filter((t) => typeof t === "string").map(normalizeTag).filter(Boolean) : [],
+    props: Array.isArray(r.props) ? r.props.filter(
+      (p) => typeof p === "object" && p !== null && typeof p.key === "string" && Array.isArray(p.values)
+    ).map((p) => ({ key: p.key, values: p.values.filter((v) => typeof v === "string") })) : [],
+    match: r.match === "any" ? "any" : "all",
     basePath: typeof r.basePath === "string" ? r.basePath : "",
     view: typeof r.view === "string" ? r.view : ""
   }));
@@ -108,7 +156,7 @@ var CopyNoteLinkPlugin = class extends import_obsidian.Plugin {
     });
     this.addCommand({
       id: "open-base-for-note-tags",
-      name: "Ouvrir la base associ\xE9e aux tags de la note",
+      name: "Ouvrir la base associ\xE9e \xE0 la note",
       callback: () => {
         void this.openBaseForNote(this.app.workspace.getActiveFile());
       }
@@ -117,7 +165,7 @@ var CopyNoteLinkPlugin = class extends import_obsidian.Plugin {
       this.app.workspace.on("file-menu", (menu, file) => {
         if (!(file instanceof import_obsidian.TFile) || file.extension !== "md") return;
         menu.addItem(
-          (item) => item.setTitle("Ouvrir la base associ\xE9e aux tags").setIcon("layout-dashboard").onClick(() => {
+          (item) => item.setTitle("Ouvrir la base associ\xE9e \xE0 la note").setIcon("layout-dashboard").onClick(() => {
             void this.openBaseForNote(file);
           })
         );
@@ -146,7 +194,7 @@ var CopyNoteLinkPlugin = class extends import_obsidian.Plugin {
       actions.link = void 0;
     }
     if (this.settings.showBaseButton && !actions.base) {
-      actions.base = this.addHeaderAction(view, "layout-dashboard", "Ouvrir la base associ\xE9e aux tags", () => {
+      actions.base = this.addHeaderAction(view, "layout-dashboard", "Ouvrir la base associ\xE9e \xE0 la note", () => {
         void this.openBaseForNote(view.file);
       });
     } else if (!this.settings.showBaseButton && actions.base) {
@@ -202,10 +250,10 @@ var CopyNoteLinkPlugin = class extends import_obsidian.Plugin {
     return [...new Set(((_a = (0, import_obsidian.getAllTags)(cache)) != null ? _a : []).map(normalizeTag))];
   }
   getMatchingRules(file) {
+    var _a, _b;
     const noteTags = this.getNoteTags(file);
-    return this.settings.rules.filter(
-      (rule) => rule.basePath && rule.tags.some((rt) => noteTags.some((nt) => tagMatches(nt, rt)))
-    );
+    const frontmatter = (_b = (_a = this.app.metadataCache.getFileCache(file)) == null ? void 0 : _a.frontmatter) != null ? _b : {};
+    return this.settings.rules.filter((rule) => rule.basePath && ruleMatches(rule, noteTags, frontmatter));
   }
   async openBaseForNote(file) {
     if (!file) {
@@ -214,7 +262,7 @@ var CopyNoteLinkPlugin = class extends import_obsidian.Plugin {
     }
     const matches = this.getMatchingRules(file);
     if (matches.length === 0) {
-      new import_obsidian.Notice("Aucune r\xE8gle ne correspond aux tags de cette note.");
+      new import_obsidian.Notice("Aucune r\xE8gle ne correspond \xE0 cette note.");
       return;
     }
     if (matches.length === 1) {
@@ -360,35 +408,36 @@ var RulePickerModal = class extends import_obsidian.SuggestModal {
   }
   getSuggestions(query) {
     const q = query.toLowerCase();
-    return this.rules.filter((r) => `${r.basePath} ${r.view} ${r.tags.join(" ")}`.toLowerCase().includes(q));
+    return this.rules.filter((r) => `${r.basePath} ${r.view} ${describeCriteria(r)}`.toLowerCase().includes(q));
   }
   renderSuggestion(rule, el) {
     var _a, _b;
     const name = (_b = (_a = rule.basePath.split("/").pop()) == null ? void 0 : _a.replace(/\.base$/, "")) != null ? _b : rule.basePath;
     el.createDiv({ text: rule.view ? `${name} \u203A ${rule.view}` : name });
-    el.createEl("small", { text: rule.tags.map((t) => `#${t}`).join(", ") });
+    el.createEl("small", { text: describeCriteria(rule) });
   }
   onChooseSuggestion(rule) {
     this.onChoose(rule);
   }
 };
-var TagSuggest = class extends import_obsidian.AbstractInputSuggest {
-  constructor(app, inputEl, onPick) {
+var ListSuggest = class extends import_obsidian.AbstractInputSuggest {
+  constructor(app, inputEl, getItems, onPick, prefix = "") {
     super(app, inputEl);
     this.inputEl = inputEl;
+    this.getItems = getItems;
     this.onPick = onPick;
+    this.prefix = prefix;
   }
   getSuggestions(query) {
-    var _a, _b, _c;
-    const q = normalizeTag(query);
-    return Object.keys((_c = (_b = (_a = this.app.metadataCache).getTags) == null ? void 0 : _b.call(_a)) != null ? _c : {}).map(normalizeTag).filter((t) => t.includes(q)).sort().slice(0, 50);
+    const q = query.trim().replace(/^#+/, "").toLowerCase();
+    return this.getItems().filter((item) => item.toLowerCase().includes(q)).sort((a, b) => a.localeCompare(b)).slice(0, 50);
   }
-  renderSuggestion(tag, el) {
-    el.setText(`#${tag}`);
+  renderSuggestion(value, el) {
+    el.setText(`${this.prefix}${value}`);
   }
-  selectSuggestion(tag) {
+  selectSuggestion(value) {
     this.inputEl.value = "";
-    this.onPick(tag);
+    this.onPick(value);
     this.close();
   }
 };
@@ -398,7 +447,7 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
     this.plugin = plugin;
     this.savedEl = null;
     this.rulesEl = null;
-    this.focusRuleId = null;
+    this.focusId = null;
   }
   display() {
     const { containerEl } = this;
@@ -442,26 +491,23 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
     const basesGroup = this.section(
       containerEl,
       "tags",
-      "Bases selon les tags",
-      "Le bouton \xAB Ouvrir la base \xBB choisit la base d\u2019apr\xE8s les tags de la note."
+      "Bases selon les m\xE9tadonn\xE9es",
+      "Le bouton \xAB Ouvrir la base \xBB choisit la base d\u2019apr\xE8s les tags et les propri\xE9t\xE9s de la note."
     );
     const openControl = this.row(basesGroup, "external-link", "Ouvrir la base\u2026");
-    const seg = openControl.createDiv({ cls: "cop-seg" });
-    const segOptions = [
-      [true, "Dans un nouvel onglet"],
-      [false, "Dans l\u2019onglet actuel"]
-    ];
-    for (const [value, label] of segOptions) {
-      const b = seg.createEl("button", { text: label });
-      b.toggleClass("is-active", this.plugin.settings.baseInNewTab === value);
-      b.addEventListener("click", () => {
+    this.segmented(
+      openControl,
+      [
+        [true, "Dans un nouvel onglet"],
+        [false, "Dans l\u2019onglet actuel"]
+      ],
+      this.plugin.settings.baseInNewTab,
+      (value) => {
         this.plugin.settings.baseInNewTab = value;
-        seg.querySelectorAll("button").forEach((el) => el.removeClass("is-active"));
-        b.addClass("is-active");
         void this.save();
-      });
-    }
-    containerEl.createDiv({ cls: "cop-subtitle", text: "R\xE8gles (un seul tag suffit)" });
+      }
+    );
+    containerEl.createDiv({ cls: "cop-subtitle", text: "R\xE8gles" });
     this.rulesEl = containerEl.createDiv({ cls: "cop-rules" });
     this.renderRules();
   }
@@ -502,6 +548,18 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
       void this.save(true);
     });
   }
+  segmented(parent, options, current, onPick) {
+    const seg = parent.createDiv({ cls: "cop-seg" });
+    for (const [value, label] of options) {
+      const button = seg.createEl("button", { text: label });
+      button.toggleClass("is-active", value === current);
+      button.addEventListener("click", () => {
+        seg.querySelectorAll("button").forEach((el) => el.removeClass("is-active"));
+        button.addClass("is-active");
+        onPick(value);
+      });
+    }
+  }
   iconButton(parent, icon, label, onClick, disabled = false) {
     const btn = parent.createEl("button", { cls: "cop-icon-btn", attr: { "aria-label": label, title: label } });
     (0, import_obsidian.setIcon)(btn, icon);
@@ -513,8 +571,8 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
     if (!el) return;
     el.empty();
     const rules = this.plugin.settings.rules;
-    const rerender = (focusRuleId = null) => {
-      this.focusRuleId = focusRuleId;
+    const rerender = (focusId = null) => {
+      this.focusId = focusId;
       void this.save();
       this.renderRules();
     };
@@ -522,7 +580,7 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
       const empty = el.createDiv({ cls: "cop-empty" });
       (0, import_obsidian.setIcon)(empty.createDiv({ cls: "cop-empty-icon" }), "layout-dashboard");
       empty.createDiv({ text: "Aucune r\xE8gle pour le moment." });
-      empty.createEl("small", { text: "Ex. : les notes #youtube ouvrent la base Youtube." });
+      empty.createEl("small", { text: "Ex. : #youtube et platform : shorts ouvrent la base Youtube." });
     }
     const baseFiles = this.app.vault.getFiles().filter((f) => f.extension === "base").sort((a, b) => a.path.localeCompare(b.path));
     rules.forEach((rule, index) => {
@@ -548,36 +606,115 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
         rules.splice(index, 1);
         rerender();
       });
-      const tagsRow = card.createDiv({ cls: "cop-tags" });
-      tagsRow.createSpan({ cls: "cop-field-label", text: "Tags" });
-      for (const tag of rule.tags) {
-        const chip = tagsRow.createEl("button", { cls: "cop-chip", attr: { "aria-label": `Retirer #${tag}` } });
-        chip.createSpan({ text: `#${tag}` });
-        (0, import_obsidian.setIcon)(chip.createSpan({ cls: "cop-chip-x" }), "x");
-        chip.addEventListener("click", () => {
+      const criterionRow = (label, values, prefix, focusId, getItems, add2, remove, placeholder) => {
+        const row = card.createDiv({ cls: "cop-tags" });
+        row.createSpan({ cls: "cop-field-label", text: label });
+        for (const value of values) {
+          const chip = row.createEl("button", { cls: "cop-chip", attr: { "aria-label": `Retirer ${value}` } });
+          chip.createSpan({ text: `${prefix}${value}` });
+          (0, import_obsidian.setIcon)(chip.createSpan({ cls: "cop-chip-x" }), "x");
+          chip.addEventListener("click", () => {
+            remove(value);
+            rerender();
+          });
+        }
+        const input = row.createEl("input", { type: "text", cls: "cop-tag-input", placeholder });
+        new ListSuggest(this.app, input, () => getItems().filter((i) => !values.includes(i)), add2, prefix);
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") add2(input.value);
+        });
+        input.addEventListener("blur", () => {
+          if (input.value.trim()) add2(input.value);
+        });
+        if (this.focusId === focusId) window.setTimeout(() => input.focus(), 0);
+        return row;
+      };
+      criterionRow(
+        "Tags",
+        rule.tags,
+        "#",
+        `${rule.id}:tags`,
+        () => this.allTags(),
+        (raw) => {
+          const tag = normalizeTag(raw);
+          if (!tag || rule.tags.includes(tag)) return;
+          rule.tags.push(tag);
+          rerender(`${rule.id}:tags`);
+        },
+        (tag) => {
           rule.tags = rule.tags.filter((t) => t !== tag);
+        },
+        rule.tags.length ? "Ajouter\u2026" : "Choisir un tag\u2026"
+      );
+      rule.props.forEach((criterion, p) => {
+        const focusId = `${rule.id}:prop:${criterion.key}`;
+        const row = criterionRow(
+          criterion.key,
+          criterion.values,
+          "",
+          focusId,
+          () => this.propertyValues(criterion.key),
+          (raw) => {
+            const value = raw.trim();
+            if (!value || criterion.values.some((v) => normalizeValue(v) === normalizeValue(value))) return;
+            criterion.values.push(value);
+            rerender(focusId);
+          },
+          (value) => {
+            criterion.values = criterion.values.filter((v) => v !== value);
+          },
+          criterion.values.length ? "Ajouter\u2026" : "Toute valeur, ou choisir\u2026"
+        );
+        this.iconButton(row, "x", `Supprimer le crit\xE8re ${criterion.key}`, () => {
+          rule.props.splice(p, 1);
           rerender();
         });
-      }
-      const addTag = (raw) => {
-        const tag = normalizeTag(raw);
-        if (!tag || rule.tags.includes(tag)) return;
-        rule.tags.push(tag);
-        rerender(rule.id);
-      };
-      const input = tagsRow.createEl("input", {
+      });
+      const newProp = card.createDiv({ cls: "cop-tags" });
+      newProp.createSpan({ cls: "cop-field-label", text: "+" });
+      const keyInput = newProp.createEl("input", {
         type: "text",
         cls: "cop-tag-input",
-        placeholder: rule.tags.length ? "Ajouter\u2026" : "Choisir un tag\u2026"
+        placeholder: "Ajouter une m\xE9tadonn\xE9e (ex. platform)\u2026"
       });
-      new TagSuggest(this.app, input, addTag);
-      input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") addTag(input.value);
+      const addKey = (raw) => {
+        var _a2;
+        const key = raw.trim();
+        if (!key) return;
+        if (/^tags?$/i.test(key)) {
+          this.focusId = `${rule.id}:tags`;
+          this.renderRules();
+          return;
+        }
+        const existing = rule.props.find((c) => c.key.toLowerCase() === key.toLowerCase());
+        if (!existing) rule.props.push({ key, values: [] });
+        rerender(`${rule.id}:prop:${(_a2 = existing == null ? void 0 : existing.key) != null ? _a2 : key}`);
+      };
+      new ListSuggest(
+        this.app,
+        keyInput,
+        () => this.propertyKeys().filter((k) => !rule.props.some((c) => c.key === k)),
+        addKey
+      );
+      keyInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") addKey(keyInput.value);
       });
-      input.addEventListener("blur", () => {
-        if (input.value.trim()) addTag(input.value);
-      });
-      if (this.focusRuleId === rule.id) window.setTimeout(() => input.focus(), 0);
+      if (rule.props.length + (rule.tags.length ? 1 : 0) > 1) {
+        const matchRow = card.createDiv({ cls: "cop-match" });
+        matchRow.createSpan({ cls: "cop-field-label", text: "La note doit remplir" });
+        this.segmented(
+          matchRow,
+          [
+            ["all", "Tous les crit\xE8res"],
+            ["any", "Au moins un"]
+          ],
+          rule.match,
+          (value) => {
+            rule.match = value;
+            rerender();
+          }
+        );
+      }
       const pick = card.createDiv({ cls: "cop-pick" });
       const baseWrap = pick.createDiv({ cls: "cop-pick-item" });
       baseWrap.createSpan({ cls: "cop-field-label", text: "Base" });
@@ -623,7 +760,7 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
         const warn = card.createDiv({ cls: "cop-warning" });
         (0, import_obsidian.setIcon)(warn.createSpan(), "triangle-alert");
         warn.createSpan({
-          text: `Partage ${[...new Set(shared)].map((t) => `#${t}`).join(", ")} avec la r\xE8gle ${[...overlaps].join(", ")} : un choix sera propos\xE9.`
+          text: `Partage ${[...new Set(shared)].join(", ")} avec la r\xE8gle ${[...overlaps].join(", ")} : un choix sera propos\xE9.`
         });
       }
     });
@@ -633,7 +770,40 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
     add.addEventListener("click", () => {
       const rule = newRule();
       rules.push(rule);
-      rerender(rule.id);
+      rerender(`${rule.id}:tags`);
     });
+  }
+  allTags() {
+    var _a, _b;
+    const cache = this.app.metadataCache;
+    return [...new Set(Object.keys((_b = (_a = cache.getTags) == null ? void 0 : _a.call(cache)) != null ? _b : {}).map(normalizeTag))];
+  }
+  frontmatters() {
+    return this.app.vault.getMarkdownFiles().map((f) => {
+      var _a;
+      return (_a = this.app.metadataCache.getFileCache(f)) == null ? void 0 : _a.frontmatter;
+    }).filter((fm) => fm !== void 0);
+  }
+  propertyKeys() {
+    const keys = /* @__PURE__ */ new Map();
+    for (const fm of this.frontmatters()) {
+      for (const key of Object.keys(fm)) {
+        if (!/^(tags?|position)$/i.test(key)) keys.set(key.toLowerCase(), key);
+      }
+    }
+    return [...keys.values()];
+  }
+  propertyValues(property) {
+    const values = /* @__PURE__ */ new Map();
+    for (const fm of this.frontmatters()) {
+      const key = findKey(fm, property);
+      if (key === void 0) continue;
+      for (const raw of [fm[key]].flat()) {
+        if (typeof raw !== "string" && typeof raw !== "number" && typeof raw !== "boolean") continue;
+        const text = String(raw).trim();
+        if (text) values.set(normalizeValue(text), text);
+      }
+    }
+    return [...values.values()];
   }
 };
