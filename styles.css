@@ -1,4 +1,4 @@
-/* Réglages CopyObsidianPaste — tailles alignées sur celles d'Obsidian */
+/* Réglages NotePaste — tailles alignées sur celles d'Obsidian */
 .cop-hero { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 0 4px; }
 .cop-hero-icon { display: flex; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: 10px; color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 15%, transparent); }
 .cop-hero-icon svg { width: 18px; height: 18px; }

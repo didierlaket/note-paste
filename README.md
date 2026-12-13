@@ -1,4 +1,4 @@
-# CopyObsidianPaste
+# NotePaste
 
 An Obsidian plugin that adds link, duplicate, and copy-text actions to the header of every Markdown note. Each button can be shown or hidden independently in the plugin settings.
 
@@ -36,7 +36,7 @@ The duplicate contains the note's Markdown text. Links and embedded attachments 
 
 1. In your vault, create `.obsidian/plugins/copy-note-link/`.
 2. Copy `main.js`, `manifest.json`, and `styles.css` from this project into that folder.
-3. In Obsidian, open **Settings → Community plugins** and enable **CopyObsidianPaste**.
+3. In Obsidian, open **Settings → Community plugins** and enable **NotePaste**.
 
 The folder inside `.obsidian/plugins` must be named `copy-note-link` to match the plugin ID in `manifest.json`. The project folder itself can have a different name.
 

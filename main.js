@@ -456,7 +456,7 @@ var CopyNoteLinkSettingTab = class extends import_obsidian.PluginSettingTab {
     const hero = containerEl.createDiv({ cls: "cop-hero" });
     (0, import_obsidian.setIcon)(hero.createDiv({ cls: "cop-hero-icon" }), "clipboard-paste");
     const heroText = hero.createDiv({ cls: "cop-hero-text" });
-    heroText.createDiv({ cls: "cop-hero-title", text: "CopyObsidianPaste" });
+    heroText.createDiv({ cls: "cop-hero-title", text: "NotePaste" });
     this.savedEl = hero.createDiv({ cls: "cop-saved" });
     (0, import_obsidian.setIcon)(this.savedEl.createSpan(), "check");
     this.savedEl.createSpan({ text: "Enregistr\xE9" });

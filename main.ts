@@ -567,7 +567,7 @@ class CopyNoteLinkSettingTab extends PluginSettingTab {
 		const hero = containerEl.createDiv({ cls: 'cop-hero' });
 		setIcon(hero.createDiv({ cls: 'cop-hero-icon' }), 'clipboard-paste');
 		const heroText = hero.createDiv({ cls: 'cop-hero-text' });
-		heroText.createDiv({ cls: 'cop-hero-title', text: 'CopyObsidianPaste' });
+		heroText.createDiv({ cls: 'cop-hero-title', text: 'NotePaste' });
 		this.savedEl = hero.createDiv({ cls: 'cop-saved' });
 		setIcon(this.savedEl.createSpan(), 'check');
 		this.savedEl.createSpan({ text: 'Enregistré' });
